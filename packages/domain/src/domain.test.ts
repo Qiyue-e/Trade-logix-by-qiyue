@@ -174,3 +174,12 @@ describe("lainnya", () => {
     expect([s(15), s(16), s(60), s(61), s(1, { brokerConnected: false }), s(1, { stored: "review" })]).toEqual(["online", "stale", "stale", "offline", "offline", "review"])
   })
 })
+
+describe("snapshot TradingView", () => {
+  it("menerima tautan snapshot dan menolak yang lain", () => {
+    for (const v of ["https://www.tradingview.com/x/GQUVMzHi/", "tradingview.com/x/GQUVMzHi", "https://id.tradingview.com/x/GQUVMzHi/?utm=1", "https://s3.tradingview.com/snapshots/g/GQUVMzHi.png", "XAUUSD chart https://www.tradingview.com/x/GQUVMzHi/"]) expect(d.tradingViewSnapshot(v)).toEqual({ id: "GQUVMzHi" })
+    expect(d.snapshotPath("GQUVMzHi")).toBe("g/GQUVMzHi.png")
+    expect(d.tradingViewSnapshot("https://www.tradingview.com/chart/AbCdEf12/?symbol=OANDA%3AXAUUSD")).toEqual({ error: "CHART_LINK" })
+    for (const v of ["", "halo", "https://tradingview.com.jahat.test/x/GQUVMzHi/", "https://www.tradingview.com@jahat.test/x/GQUVMzHi/", "https://jahattradingview.com/x/GQUVMzHi/", "http://127.0.0.1/x/GQUVMzHi/", "https://www.tradingview.com/x/../../a", "https://www.tradingview.com/x/a%2f..%2fb/", "file:///x/GQUVMzHi"]) expect(d.tradingViewSnapshot(v)).toEqual({ error: "NOT_SNAPSHOT" })
+  })
+})

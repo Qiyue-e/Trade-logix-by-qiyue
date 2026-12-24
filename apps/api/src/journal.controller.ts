@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto"
 import { Controller, Req as R, Res } from "@nestjs/common"
-import { D, actualR, disciplineScore, isZone, planRatio, str } from "@tradelogix/domain"
+import { D, actualR, disciplineScore, isZone, planRatio, snapshotPage, snapshotPath, str, tradingViewSnapshot } from "@tradelogix/domain"
 import { Prisma, asOwner, audit, cfg, emit, safeEqual, sign, storage, type Tx } from "@tradelogix/db"
 import type { Response } from "express"
 import sharp from "sharp"
 import { z } from "zod"
 import { filterOf } from "./accounts.controller.ts"
 import { ApiError, Ext, Op, conflict, invalid, notFound, type Req } from "./lib/http.ts"
+import { limit } from "./lib/limits.ts"
 import { before, dealOut, decodeCursor, iso, journalInclude, journalOut, ownAccount, page, tradeOut } from "./lib/map.ts"
 import { effectiveLimits } from "./lib/plan.ts"
 
@@ -19,6 +20,31 @@ const ownTrade = async (tx: Tx, userId: string, id: string) => {
 const IMAGE = ["image/jpeg", "image/png", "image/webp"]
 const IMAGE_MAX = 5 * 1024 * 1024
 const CSV_MAX = 10 * 1024 * 1024
+
+/** Gambar didekode lalu diterbitkan ulang: isi yang bukan gambar gagal di sini dan EXIF tidak terbawa. */
+async function cleanImage(body: Buffer): Promise<Buffer> {
+  const img = sharp(body, { limitInputPixels: 40_000_000, failOn: "error" })
+  const meta = await img.metadata()
+  if (!["jpeg", "png", "webp"].includes(meta.format ?? "")) throw new Error("format")
+  return img.rotate().resize({ width: 2560, height: 2560, fit: "inside", withoutEnlargement: true }).webp({ quality: 88 }).toBuffer()
+}
+async function imageRoom(tx: Tx, userId: string, bytes: number) {
+  const [{ used }] = await tx.$queryRaw<{ used: number }[]>`select coalesce(sum(s.bytes), 0)::float8 used from trade_screenshots s join trade_journals j on j.id = s.journal_id where j.owner_id = ${userId}::uuid`
+  if (used + bytes > (await effectiveLimits(tx, userId)).imageBytes) throw new ApiError(403, "QUOTA_EXCEEDED", "Ruang gambar paket ini sudah penuh")
+}
+async function imageSlot(tx: Tx, journalId: string) {
+  if ((await tx.trade_screenshots.count({ where: { journal_id: journalId } })) >= 10) throw invalid("Maksimal 10 gambar per jurnal", "TOO_MANY_IMAGES")
+}
+/** Unduh dengan batas ukuran yang ditegakkan saat membaca, bukan dari header saja. */
+async function download(url: string, max: number): Promise<Buffer | null> {
+  const res = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(10_000) })
+  if (res.status === 403 || res.status === 404) return null
+  if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`)
+  const parts: Uint8Array[] = []
+  let size = 0
+  for await (const part of res.body) { size += part.length; if (size > max) throw new ApiError(413, undefined, "Gambar TradingView terlalu besar"); parts.push(part) }
+  return Buffer.concat(parts)
+}
 
 function manualData(b: any) {
   const [openedAt, closedAt] = [new Date(b.openedAt), b.closedAt ? new Date(b.closedAt) : null]
@@ -55,7 +81,7 @@ export class JournalController {
         planRatio: ratio?.toDecimalPlaces(2).toFixed() ?? null, actualR: t.closed_at && rr ? rr.toDecimalPlaces(2).toFixed() : null, durationMs: t.duration_ms === null ? null : Number(t.duration_ms), reviewReasons: t.review_reasons ?? [],
         discipline: disciplineScore(j?.checklist as any),
         allocations: al.map((a) => ({ ticket: a.rel_deal_id.ticket, dealRevision: a.rel_deal_id.revision, leg: a.leg, volume: str(a.volume), gross: str(a.gross), commission: str(a.commission), swap: str(a.swap), fee: str(a.fee), basis: a.basis })),
-        screenshots: (j?.inv_trade_screenshots_journal_id ?? []).map((s) => ({ id: s.id, phase: s.phase, state: s.state, url: `/v1/screenshots/${s.id}/content` })),
+        screenshots: (j?.inv_trade_screenshots_journal_id ?? []).map((s) => ({ id: s.id, phase: s.phase, state: s.state, url: `/v1/screenshots/${s.id}/content`, source: s.source_url })),
         revisions: (j?.inv_journal_revisions_journal_id ?? []).map((v) => ({ revision: v.revision, at: iso(v.created_at), content: v.content })),
       }
     })
@@ -210,10 +236,7 @@ export class JournalController {
     if (image ? !IMAGE.includes(mime) : !["text/csv", "application/vnd.ms-excel"].includes(mime)) throw invalid(image ? "Gunakan JPEG, PNG, atau WebP" : "Gunakan berkas CSV", "UNSUPPORTED_TYPE")
     if (bytes > (image ? IMAGE_MAX : CSV_MAX)) throw new ApiError(413)
     return asOwner(r.userId, async (tx) => {
-      if (image) {
-        const [{ used }] = await tx.$queryRaw<{ used: number }[]>`select coalesce(sum(s.bytes), 0)::float8 used from trade_screenshots s join trade_journals j on j.id = s.journal_id where j.owner_id = ${r.userId}::uuid`
-        if (used + bytes > (await effectiveLimits(tx, r.userId)).imageBytes) throw new ApiError(403, "QUOTA_EXCEEDED", "Ruang gambar paket ini sudah penuh")
-      }
+      if (image) await imageRoom(tx, r.userId, bytes)
       const id = randomUUID()
       const expires = new Date(Date.now() + 15 * 60_000)
       await tx.file_uploads.create({ data: { id, owner_id: r.userId, object_key: `uploads/${id}`, kind: purpose, mime, bytes, state: "pending", expires_at: expires } })
@@ -231,12 +254,8 @@ export class JournalController {
     let out = body
     let mime = u.mime
     if (u.kind === "journal") {
-      // Gambar didekode lalu diterbitkan ulang: isi yang bukan gambar gagal di sini dan EXIF tidak terbawa.
       try {
-        const img = sharp(body, { limitInputPixels: 40_000_000, failOn: "error" })
-        const meta = await img.metadata()
-        if (!["jpeg", "png", "webp"].includes(meta.format ?? "")) throw new Error("format")
-        out = await img.rotate().resize({ width: 2560, height: 2560, fit: "inside", withoutEnlargement: true }).webp({ quality: 88 }).toBuffer()
+        out = await cleanImage(body)
         mime = "image/webp"
       } catch {
         await asOwner(r.userId, (tx) => tx.file_uploads.update({ where: { id: u.id }, data: { state: "rejected" } }))
@@ -255,12 +274,41 @@ export class JournalController {
       const u = await tx.file_uploads.findFirst({ where: { id: r.body.uploadId, owner_id: r.userId, kind: "journal" } })
       if (!j || !u) throw notFound()
       if (u.state !== "clean") throw conflict("UPLOAD_NOT_READY", "Gambar belum lulus pemeriksaan atau sudah dipakai")
-      if ((await tx.trade_screenshots.count({ where: { journal_id: j.id } })) >= 10) throw invalid("Maksimal 10 gambar per jurnal", "TOO_MANY_IMAGES")
+      await imageSlot(tx, j.id)
       const { count } = await tx.file_uploads.updateMany({ where: { id: u.id, state: "clean" }, data: { state: "attached" } })
       if (!count) throw conflict("UPLOAD_NOT_READY", "Gambar sudah dipakai")
       const s = await tx.trade_screenshots.create({ data: { journal_id: j.id, phase: r.body.phase, object_key: u.object_key, mime: u.mime, bytes: u.bytes, state: "clean" } })
       return { id: s.id, state: s.state }
     })
+  }
+
+  /** Salin snapshot TradingView ke penyimpanan privat, supaya gambarnya tetap ada walau tautan aslinya hilang. */
+  @Ext("post", "journals/:id/screenshots/tradingview", { status: 201, schema: z.object({ url: z.string().trim().min(1).max(500), phase: z.enum(["before", "after"]) }) })
+  async snapshot(@R() r: Req) {
+    limit(`snapshot:${r.userId}`, 20, 60)
+    const link = tradingViewSnapshot(r.body.url)
+    if ("error" in link) throw link.error === "CHART_LINK" ? invalid("Itu tautan chart, bukan snapshot. Di TradingView tekan ikon kamera, lalu pilih Copy link to the chart image.", "CHART_LINK") : invalid("Tautan ini bukan snapshot TradingView. Contohnya https://www.tradingview.com/x/AbCd1234/", "NOT_SNAPSHOT")
+    const find = async (tx: Tx) => {
+      const j = await tx.trade_journals.findFirst({ where: { id: pid(r), owner_id: r.userId } })
+      if (!j) throw notFound()
+      await imageSlot(tx, j.id)
+      return j
+    }
+    await asOwner(r.userId, find)
+    let raw: Buffer | null
+    try { raw = await download(`${cfg.snapshotBase}/${snapshotPath(link.id)}`, 2 * IMAGE_MAX) } catch (e) { throw e instanceof ApiError ? e : new ApiError(503, "SNAPSHOT_UNREACHABLE", "TradingView sedang tidak bisa dihubungi. Coba lagi sebentar.") }
+    if (!raw) throw invalid("Snapshot tidak ditemukan di TradingView. Periksa lagi tautannya.", "SNAPSHOT_MISSING")
+    const out = await cleanImage(raw).catch(() => { throw invalid("Isi snapshot bukan gambar yang valid", "IMAGE_REJECTED") })
+    const object_key = `uploads/${randomUUID()}`
+    await storage.put(object_key, out)
+    try {
+      return await asOwner(r.userId, async (tx) => {
+        const j = await find(tx)
+        await imageRoom(tx, r.userId, out.length)
+        const s = await tx.trade_screenshots.create({ data: { journal_id: j.id, phase: r.body.phase, object_key, mime: "image/webp", bytes: out.length, state: "clean", source_url: snapshotPage(link.id) } })
+        return { id: s.id, state: s.state, source: s.source_url }
+      })
+    } catch (e) { await storage.delete(object_key); throw e }
   }
 
   @Ext("get", "screenshots/:id/content")

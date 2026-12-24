@@ -1,6 +1,6 @@
 "use client"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowLeft, Lock, Trash2, Upload } from "lucide-react"
+import { ArrowLeft, ExternalLink, Link2, Lock, Trash2, Upload } from "lucide-react"
 import { useParams, useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import { TradeState } from "@/components/bits"
@@ -15,7 +15,7 @@ import { useMe, useT } from "@/lib/session"
 
 type Deal = { ticket: string; positionRef?: string; entry: string; kind: string; symbol?: string; side?: string; volume?: string; price?: string; profit: string; commission: string; swap: string; fee: string; happenedAt?: string; revision: number }
 type Alloc = { ticket: string; leg: string; volume: string; gross: string; commission: string; swap: string; fee: string; basis: string }
-type Extras = { currency: string; alias: string; openLots: string; initialSl: string | null; initialTp: string | null; risk: string | null; reward: string | null; planRatio: string | null; actualR: string | null; durationMs: number | null; reviewReasons: string[]; discipline: { score: number | null; met: number; answered: number }; allocations: Alloc[]; screenshots: { id: string; phase: "before" | "after"; state: string; url: string }[]; revisions: { revision: number; at: string; content: Record<string, unknown> }[] }
+type Extras = { currency: string; alias: string; openLots: string; initialSl: string | null; initialTp: string | null; risk: string | null; reward: string | null; planRatio: string | null; actualR: string | null; durationMs: number | null; reviewReasons: string[]; discipline: { score: number | null; met: number; answered: number }; allocations: Alloc[]; screenshots: { id: string; phase: "before" | "after"; state: string; url: string; source: string | null }[]; revisions: { revision: number; at: string; content: Record<string, unknown> }[] }
 type Data = { trade: Trade; deals: Deal[]; journal?: Saved }
 
 export default function TradePage() {
@@ -105,7 +105,7 @@ function Screenshots({ j, x, tradeId }: { j: JournalState; x: Extras; tradeId: s
   const client = useQueryClient()
   const input = useRef<HTMLInputElement>(null)
   const phase = useRef<"before" | "after">("before")
-  const [view, setView] = useState<string | null>(null)
+  const [view, setView] = useState<Extras["screenshots"][number] | null>(null)
   const refresh = () => { for (const k of [["trade", tradeId], ["context"], ["subscription"]]) void client.invalidateQueries({ queryKey: k }) }
   const add = useMutation({
     mutationFn: async (file: File) => {
@@ -120,15 +120,31 @@ function Screenshots({ j, x, tradeId }: { j: JournalState; x: Extras; tradeId: s
     onSuccess: refresh,
   })
   const drop = useMutation({ mutationFn: (id: string) => api("DELETE", `/screenshots/${id}`), onSuccess: refresh })
+  const [linking, setLinking] = useState<"before" | "after" | null>(null)
+  const [link, setLink] = useState("")
+  const fetchLink = useMutation({
+    mutationFn: async () => {
+      await j.ensure()
+      const saved = await api<Saved>("GET", `/trades/${tradeId}/journal`)
+      await api("POST", `/journals/${saved.id}/screenshots/tradingview`, { url: link, phase: linking })
+    },
+    onSuccess: () => { refresh(); closeLink() },
+  })
+  const closeLink = () => { setLinking(null); setLink(""); fetchLink.reset() }
   const pick = (p: "before" | "after") => { phase.current = p; input.current?.click() }
   return (
     <Card title={t("Gambar", "Images")} note={t("Hanya Anda yang dapat membuka gambar ini. Maksimal 10 gambar, masing-masing 5 MB.", "Only you can open these images. Up to 10 images, 5 MB each.")}>
       <input ref={input} type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) add.mutate(f) }} />
       <div className="grid gap-4 sm:grid-cols-2">{(["before", "after"] as const).map((p) => <div key={p} className="space-y-2"><p className="text-[13px] font-medium">{p === "before" ? t("Sebelum masuk", "Before entry") : t("Sesudah keluar", "After exit")}</p>
-        {x.screenshots.filter((s) => s.phase === p).map((s) => <div key={s.id} className="group relative overflow-hidden rounded-lg border border-line"><button type="button" className="block w-full" onClick={() => setView(s.url)} aria-label={t("Perbesar gambar", "Enlarge image")}><img src={s.url} alt={p === "before" ? t("Grafik sebelum masuk", "Chart before entry") : t("Grafik sesudah keluar", "Chart after exit")} className="aspect-video w-full object-cover" loading="lazy" /></button><IconButton label={t("Hapus gambar", "Delete image")} className="absolute top-1 right-1 bg-panel/90" onClick={() => drop.mutate(s.id)} disabled={drop.isPending}><Trash2 className="size-4" aria-hidden /></IconButton></div>)}
-        <Button small className="w-full" busy={add.isPending && phase.current === p} disabled={add.isPending} onClick={() => pick(p)}><Upload className="size-4" aria-hidden />{t("Tambah gambar", "Add image")}</Button></div>)}</div>
+        {x.screenshots.filter((s) => s.phase === p).map((s) => <div key={s.id} className="group relative overflow-hidden rounded-lg border border-line"><button type="button" className="block w-full" onClick={() => setView(s)} aria-label={t("Perbesar gambar", "Enlarge image")}><img src={s.url} alt={p === "before" ? t("Grafik sebelum masuk", "Chart before entry") : t("Grafik sesudah keluar", "Chart after exit")} className="aspect-video w-full object-cover" loading="lazy" /></button><IconButton label={t("Hapus gambar", "Delete image")} className="absolute top-1 right-1 bg-panel/90" onClick={() => drop.mutate(s.id)} disabled={drop.isPending}><Trash2 className="size-4" aria-hidden /></IconButton>{s.source && <a href={s.source} target="_blank" rel="noopener noreferrer" className="absolute bottom-1 left-1 inline-flex min-h-7 items-center gap-1 rounded-md bg-panel/90 px-2 text-xs font-medium hover:text-link">TradingView<ExternalLink className="size-3" aria-hidden /><span className="sr-only"> {t("(buka di tab baru)", "(opens in a new tab)")}</span></a>}</div>)}
+        <Button small className="w-full" busy={add.isPending && phase.current === p} disabled={add.isPending} onClick={() => pick(p)}><Upload className="size-4" aria-hidden />{t("Tambah gambar", "Add image")}</Button>
+        <Button small className="w-full" aria-label={t("Tambah dari tautan TradingView", "Add from a TradingView link")} onClick={() => setLinking(p)}><Link2 className="size-4 shrink-0" aria-hidden />TradingView</Button></div>)}</div>
       {(add.error ?? drop.error) && <p role="alert" className="mt-3 text-sm text-down">{(add.error ?? drop.error)!.message}</p>}
-      <Dialog open={!!view} onClose={() => setView(null)} title={t("Gambar", "Image")} wide>{view && <img src={view} alt="" className="w-full" />}</Dialog>
+      <Dialog open={!!view} onClose={() => setView(null)} title={t("Gambar", "Image")} wide>{view && <><img src={view.url} alt="" className="w-full" />{view.source && <a href={view.source} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-link underline underline-offset-2">{t("Buka di TradingView", "Open in TradingView")}<ExternalLink className="size-3.5" aria-hidden /></a>}</>}</Dialog>
+      <Dialog open={!!linking} onClose={closeLink} title={linking === "after" ? t("Snapshot sesudah keluar", "Snapshot after exit") : t("Snapshot sebelum masuk", "Snapshot before entry")} footer={<><Button onClick={closeLink}>{t("Batal", "Cancel")}</Button><Button kind="primary" busy={fetchLink.isPending} disabled={!link.trim()} onClick={() => fetchLink.mutate()}>{t("Ambil gambar", "Get image")}</Button></>}>
+        <form onSubmit={(e) => { e.preventDefault(); if (link.trim() && !fetchLink.isPending) fetchLink.mutate() }}><Field label={t("Tautan snapshot TradingView", "TradingView snapshot link")} error={fetchLink.error?.message} hint={t("Contoh: https://www.tradingview.com/x/AbCd1234/", "Example: https://www.tradingview.com/x/AbCd1234/")}>{(p) => <Input {...p} inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={500} value={link} onChange={(e) => { setLink(e.target.value); if (fetchLink.error) fetchLink.reset() }} autoFocus />}</Field></form>
+        <p className="mt-4 text-sm text-mute">{t("Di TradingView, tekan ikon kamera lalu pilih Copy link to the chart image. Gambarnya disalin ke jurnal, jadi tetap ada walau tautan aslinya hilang.", "In TradingView, press the camera icon and choose Copy link to the chart image. The image is copied into your journal, so it stays even if the original link disappears.")}</p>
+      </Dialog>
     </Card>
   )
 }

@@ -29,7 +29,8 @@
 
 ## Belum diuji dengan layanan sungguhan
 
-- Login broker sudah tersambung ke satu akun demo Exness: saldo, deposit, dan pemulihan setelah server menyala ulang terbaca benar. Transaksi buka dan tutup posisi dari broker sungguhan belum diuji, begitu juga pemasangan EA secara manual.
+- Login broker sudah diuji dengan satu akun demo Exness: deposit dan satu trade buka-tutup masuk ke jurnal, jumlah deal sama dengan saldo broker, dan sambungan pulih setelah server menyala ulang. Akun real, penutupan sebagian, dan pemasangan EA secara manual belum diuji dengan broker sungguhan.
+- Gambar dari TradingView memakai pola alamat snapshot yang tidak didokumentasikan resmi. Bila TradingView mengubahnya, pengambilan gambar berhenti, tetapi gambar yang sudah disalin tetap ada.
 - Google OAuth, Telegram, penyedia email, penyedia AI, dan pembayaran belum diuji dengan kredensial asli.
 - Target latensi, beban, RPO, dan RTO pada bab 26 PRD belum diukur.
 - Kebijakan privasi, ketentuan, dan harga memerlukan pemeriksaan hukum serta bisnis sebelum rilis umum.

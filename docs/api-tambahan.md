@@ -30,6 +30,7 @@ Kontrak utama ada di `packages/contracts/openapi.json`. Rute berikut ditambahkan
 | GET /journals/unlinked | Jurnal yang kehilangan trade asalnya. |
 | POST /journals/{id}/link | Tautkan jurnal ke trade yang benar. |
 | PUT /uploads/{id}/content | Isi berkas untuk unggahan yang sudah dipesan. |
+| POST /journals/{id}/screenshots/tradingview | Salin gambar dari tautan snapshot TradingView. |
 | GET /screenshots/{id}/content | Gambar jurnal. |
 | GET /files/{id} | Unduhan bertanda tangan yang berlaku lima menit. |
 | GET /reflections | Refleksi pada rentang tanggal. |

@@ -442,6 +442,8 @@ model trade_screenshots {
   mime String
   bytes BigInt
   state String
+  /// Halaman asal, misalnya snapshot TradingView. Kosong untuk unggahan.
+  source_url String?
   created_at DateTime @db.Timestamptz(3) @default(now())
   updated_at DateTime @db.Timestamptz(3) @updatedAt
   rel_journal_id trade_journals @relation("trade_screenshots_journal_id", fields: [journal_id], references: [id], onDelete: Restrict)

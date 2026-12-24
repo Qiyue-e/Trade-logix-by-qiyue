@@ -30,6 +30,7 @@ export const cfg = {
   get aiKey() { return s("AI_API_KEY") },
   get aiModel() { return s("AI_MODEL", "claude-opus-5-6") },
   get aiUrl() { return s("AI_BASE_URL", "https://api.anthropic.com") },
+  get snapshotBase() { return s("TRADINGVIEW_SNAPSHOT_BASE", "https://s3.tradingview.com/snapshots") },
   get emailKey() { return s("EMAIL_API_KEY") },
   get emailFrom() { return s("EMAIL_FROM", "TradeLogix <no-reply@example.org>") },
   get telegramToken() { return s("TELEGRAM_BOT_TOKEN") },

@@ -1,3 +1,5 @@
+import { createServer } from "node:http"
+import type { AddressInfo } from "node:net"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import ExcelJS from "exceljs"
 import sharp from "sharp"
@@ -84,6 +86,48 @@ describe("jurnal", () => {
     await a.ok("DELETE", `/screenshots/${shot.id}`)
     expect((await a.call("GET", `/screenshots/${shot.id}/content`)).status).toBe(404)
     expect((await a.call("POST", "/uploads", { mime: "image/svg+xml", bytes: 10, purpose: "journal" })).status).toBe(422)
+  })
+
+  it("snapshot TradingView disalin ke jurnal dan tetap privat", async () => {
+    const png = await sharp({ create: { width: 60, height: 40, channels: 3, background: "#0af" } }).png().toBuffer()
+    const seen: string[] = []
+    // Pengganti s3.tradingview.com: yang tidak ada dijawab 403 seperti aslinya.
+    const cdn = createServer((q, s) => {
+      seen.push(q.url!)
+      if (q.url === "/g/GQUVMzHi.png") s.writeHead(200, { "content-type": "image/png" }).end(png)
+      else if (q.url === "/b/BukanGbr.png") s.writeHead(200).end("<html>")
+      else if (q.url === "/p/PindahKe.png") s.writeHead(302, { location: "http://127.0.0.1:1/rahasia" }).end()
+      else if (q.url === "/r/RaksasaX.png") s.writeHead(200).end(Buffer.alloc(11 * 1024 * 1024))
+      else s.writeHead(403).end()
+    }).listen(0, "127.0.0.1")
+    await new Promise((ok) => cdn.once("listening", ok))
+    process.env.TRADINGVIEW_SNAPSHOT_BASE = `http://127.0.0.1:${(cdn.address() as AddressInfo).port}`
+    try {
+      const a = await t.signup("tradingview")
+      const x = await a.post(`/accounts/${await manualAccount(a)}/trades`, manual())
+      const j = await a.ok("PUT", `/trades/${x.id}/journal`, { revision: 0, content: { reviewed: false } })
+      const add = (url: string, c = a) => c.call("POST", `/journals/${j.id}/screenshots/tradingview`, { url, phase: "after" })
+      const ok = await add("https://www.tradingview.com/x/GQUVMzHi/")
+      expect([ok.status, ok.body.source]).toEqual([201, "https://www.tradingview.com/x/GQUVMzHi/"])
+      const out = await a.call("GET", `/screenshots/${ok.body.id}/content`)
+      expect([out.headers.get("content-type"), (await sharp(out.raw).metadata()).width]).toEqual(["image/webp", 60])
+      expect((await a.get(`/trades/${x.id}/extras`)).screenshots).toMatchObject([{ phase: "after", source: "https://www.tradingview.com/x/GQUVMzHi/" }])
+
+      const code = async (id: string) => (await add(`https://www.tradingview.com/x/${id}/`)).body.code
+      expect(await Promise.all(["TidakAda", "BukanGbr", "PindahKe", "RaksasaX"].map(code))).toEqual(["SNAPSHOT_MISSING", "IMAGE_REJECTED", "SNAPSHOT_UNREACHABLE", "TOO_LARGE"])
+      const before = seen.length
+      expect((await add("https://www.tradingview.com/chart/AbCdEf12/")).body.code).toBe("CHART_LINK")
+      expect((await add("http://169.254.169.254/x/GQUVMzHi/")).body.code).toBe("NOT_SNAPSHOT")
+      const other = await t.signup("tradingview-lain")
+      expect((await add("https://www.tradingview.com/x/GQUVMzHi/", other)).status).toBe(404)
+      expect((await other.call("GET", `/screenshots/${ok.body.id}/content`)).status).toBe(404)
+      expect(seen.length).toBe(before) // tautan yang ditolak dan jurnal orang lain tidak memicu unduhan
+
+      for (let i = 1; i < 10; i++) expect((await add("https://www.tradingview.com/x/GQUVMzHi/")).status).toBe(201)
+      expect((await add("https://www.tradingview.com/x/GQUVMzHi/")).body.code).toBe("TOO_MANY_IMAGES")
+      await a.ok("DELETE", `/screenshots/${ok.body.id}`)
+      expect((await a.call("GET", `/screenshots/${ok.body.id}/content`)).status).toBe(404)
+    } finally { delete process.env.TRADINGVIEW_SNAPSHOT_BASE; cdn.close() }
   })
 })
 
