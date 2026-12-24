@@ -1,0 +1,37 @@
+{
+  "name": "tradelogix",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "setup:local": "tsx scripts/setup.ts",
+    "dev": "tsx scripts/dev.ts",
+    "db:generate": "pnpm --filter @tradelogix/db generate",
+    "db:migrate": "tsx packages/db/src/setup.ts",
+    "admin:grant": "tsx scripts/grant-admin.ts",
+    "deletions:reapply": "tsx scripts/reapply-deletions.ts",
+    "check:ea": "node scripts/check-ea.mjs",
+    "seed:demo": "tsx scripts/seed-demo.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json && pnpm --filter @tradelogix/web typecheck",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "test": "vitest run",
+    "build": "pnpm --filter @tradelogix/web build"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.15.0",
+    "@types/ws": "^8.18.0",
+    "embedded-postgres": "17.12.0-beta.19",
+    "tsx": "^4.23.0",
+    "typescript": "5.9.3",
+    "vitest": "^4.0.0",
+    "pg": "^8.16.0",
+    "exceljs": "^4.4.0",
+    "sharp": "^0.35.5",
+    "ws": "^8.18.0"
+  }
+}

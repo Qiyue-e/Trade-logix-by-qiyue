@@ -1,0 +1,88 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+env: { NEXT_TELEMETRY_DISABLED: "1" }
+
+jobs:
+  types-unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      - run: pnpm --filter @tradelogix/web exec next typegen
+      - run: pnpm typecheck
+      - run: pnpm test:unit
+
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 20
+    env: { TEST_DATABASE_URL: "postgresql://postgres:postgres@localhost:5432" }
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      # Migrasi dari basis data kosong ikut dijalankan oleh persiapan uji.
+      - run: pnpm test:integration
+
+  web-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - run: docker build -f infra/server.Dockerfile -t tradelogix-server:ci .
+      - run: docker build -f infra/web.Dockerfile -t tradelogix-web:ci .
+      - name: Periksa Compose dan Nginx
+        run: |
+          cp infra/.env.production.example infra/.env.production
+          mkdir -p tls && openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=app.contoh.id -keyout tls/privkey.pem -out tls/fullchain.pem
+          export TLS_DIR="$PWD/tls" DB_OWNER_PASSWORD=a DB_APP_PASSWORD=b DB_SYSTEM_PASSWORD=c
+          docker compose --env-file infra/.env.production -f infra/compose.yaml config --quiet
+          docker run --rm --add-host api:127.0.0.1 --add-host web:127.0.0.1 -e APP_HOST=app.contoh.id \
+            -v "$PWD/infra/nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro" -v "$PWD/tls:/etc/nginx/tls:ro" nginx:1.28 nginx -t
+
+  supply-chain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - run: pnpm audit --prod --audit-level high
+      - name: Pindai rahasia
+        run: docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.28.0 git /repo --redact --no-banner
+      - name: EA hanya membaca dan cocok dengan manifest
+        run: node scripts/check-ea.mjs

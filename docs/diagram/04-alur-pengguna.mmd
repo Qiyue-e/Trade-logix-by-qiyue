@@ -1,0 +1,15 @@
+flowchart TB
+  A["Email terverifikasi"] --> B{"Sumber data"}
+  B -->|Manual| M["Tambah trade manual"]
+  B -->|MT5| C["Pasang EA dan buat kode"]
+  C --> D{"Identitas cocok"}
+  D -->|Tidak| X["Tolak dan cabut kode"]
+  X --> C
+  D -->|Ya| E["Impor dan cocokkan"]
+  E --> F{"Data lengkap"}
+  F -->|Tidak| G["Periksa celah dan sinkronkan ulang"]
+  G --> E
+  F -->|Ya| H["Tinjau kalender"]
+  M --> H
+  H --> I["Pilih trade dan tulis ulasan"]
+  I --> J["Bandingkan strategi dan ekspor"]

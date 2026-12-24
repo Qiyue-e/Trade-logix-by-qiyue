@@ -1,0 +1,2 @@
+{ "name": "@tradelogix/domain", "version": "1.0.0", "private": true, "type": "module", "exports": "./src/index.ts",
+  "dependencies": { "decimal.js": "^10.6.0", "luxon": "^3.7.2" }, "devDependencies": { "@types/luxon": "^3.7.0" } }

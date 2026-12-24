@@ -1,0 +1,25 @@
+﻿ID,Fase,MoSCoW beta,Area,User story,Given,When,Then
+TL-01,1,Must,Identitas,"Sebagai pengguna, saya ingin memulihkan akses tanpa membiarkan sesi lama terbuka.",Akun terverifikasi dan dua sesi aktif.,Sandi direset dengan tautan valid.,Kedua sesi dicabut. Tautan kedua kali ditolak.
+TL-02,1,Must,Profil,"Sebagai pemilik, saya ingin memilih zona waktu laporan.","Deal pukul 18.30 UTC, 1 Juli.",Saya memilih Asia/Jakarta.,Kalender memuat 2 Juli pukul 01.30. Waktu asli utuh.
+TL-03,1,Must,Isolasi,"Sebagai pemilik, saya ingin data akun tetap privat.",Dua pemilik dan sebuah ID milik orang lain.,ID itu diminta lewat REST dan WSS.,"REST menjawab 404, kanal ditolak dan data tidak bocor."
+TL-04,2,Must,Koneksi,"Sebagai trader, saya ingin menghubungkan akun yang benar.",Kode valid dan terminal terhubung.,Saya menyetujui akun yang ditampilkan.,Satu konektor aktif. Kode bekas tidak dapat digunakan lagi.
+TL-05,2,Must,Histori,"Sebagai trader, saya ingin impor tanpa duplikasi.",1.000 deal unik dan 50 salinan.,Impor dijalankan dua kali.,Tetap ada 1.000 deal dengan total uang yang cocok.
+TL-06,2,Must,Posisi,"Sebagai trader, saya ingin melihat perubahan posisi segera.",Posisi aktif dan tab terbuka.,SL berubah di terminal.,Harga SL terbaru tampil satu kali. Tidak ada trade tambahan.
+TL-07,2,Must,Parsial,"Sebagai trader, saya ingin satu jurnal untuk dua kali keluar.","Contoh beli 1,00 lot pada bab MT5.","Saya menutup 0,40 lalu 0,60 lot.","Sisa 0,60 lalu 0. Satu trade selesai bernilai +94."
+TL-08,2,Must,Pemulihan,"Sebagai trader, saya ingin mengejar histori yang tertinggal.",Terminal mati dan ada catatan lama.,Terminal tersambung kembali.,Status melewati impor hingga cocok. Catatan dan gambar tetap ada.
+TL-09,2,Must,Putus,"Sebagai pemilik, saya ingin menghentikan akses EA.",Token aktif dan histori tersedia.,Saya memutus koneksi.,Unggahan berikutnya ditolak. Data lama tetap dapat dibaca.
+TL-10,3,Must,Ringkasan,"Sebagai trader, saya ingin memisahkan modal dari profit.",Contoh saldo awal 1.000 dan arus bersih +400.,Dashboard dimuat.,"Saldo 1.494, hasil +94 dan tidak ada kemenangan dari deposit."
+TL-11,3,Must,Jurnal,"Sebagai trader, saya ingin melindungi hasil ulasan.",Dua tab memiliki revisi jurnal yang sama.,Keduanya menyimpan perubahan.,Versi kedua menerima 409 dan bisa dibandingkan tanpa menimpa.
+TL-12,3,Must,Manual,"Sebagai trader, saya ingin memperbaiki input pribadi.",Satu trade manual dan satu dari MT5.,Saya mencoba mengubah keduanya.,Trade manual berubah. Nominal broker tidak bisa diedit.
+TL-13,3,Must,Kalender,"Sebagai trader, saya ingin memeriksa total suatu tanggal.",Hari dengan biaya masuk dan satu penutupan.,Saya memilih sel tanggal.,Daftar sumber dan total P/L buku cocok. Impas berbeda dari kosong.
+TL-14,3,Must,Ekspor,"Sebagai pemilik, saya ingin memeriksa hasil secara mandiri.",Filter untuk satu akun USD.,Saya meminta CSV.,"Nominal, jumlah dan periode sama dengan layar. URL lama kedaluwarsa."
+TL-15,3,Must,Pesan,"Sebagai trader, saya ingin tahu kapan sinkronisasi berhenti.",Heartbeat terakhir 61 detik lalu.,Sistem mengecek dua kali.,"Satu notifikasi putus. Saat pulih, satu pemberitahuan pemulihan."
+TL-16,4,Should,Multiakun,"Sebagai pemilik, saya ingin mengelola beberapa akun.",Akun USD dan EUR bertiket sama.,Saya membuka kedua ringkasan.,"Kedua data terpisah, tanpa jumlah nominal lintas mata uang."
+TL-17,4,Should,Analitik,"Sebagai trader, saya ingin menguji strategi dengan bukti.",Lima trade contoh statistik.,Saya membuka analitik.,"Win rate 40%, PF 2,67, expectancy 20 dan 1 impas."
+TL-18,4,Should,Playbook,"Sebagai trader, saya ingin menyimpan versi aturan lama.",Trade memakai strategi versi 1.,Saya menerbitkan versi 2.,Trade lama tetap merujuk versi 1. Versi baru tersedia untuk pilihan berikut.
+TL-19,4,Should,Risiko,"Sebagai trader, saya ingin diperingatkan jika batas terlewati.",Batas harian 3% dari 10.000.,Ekuitas menjadi 9.700 tanpa arus.,"Satu peringatan 100% dan catatan pelanggaran, tanpa order broker."
+TL-20,4,Should,Impor,"Sebagai pemilik, saya ingin memeriksa CSV dahulu.",Satu baris tidak valid dan dua salinan identik.,Saya melihat pratinjau.,Kesalahan dan duplikat jelas. Belum ada penulisan sebelum konfirmasi.
+TL-21,5,Could,Psikologi,"Sebagai trader, saya ingin meninjau disiplin sendiri.",Empat dari lima aturan dipenuhi.,Saya menyimpan refleksi.,Skor 80. Koreksi label tersimpan tanpa mengubah hasil uang.
+TL-22,5,Could,AI,"Sebagai pemilik, saya ingin mengontrol analisis AI.",Persetujuan belum diberikan.,Laporan pekanan dijalankan.,Tidak ada data dikirim ke penyedia AI. Laporan biasa tersedia.
+TL-23,6,Should,Tagihan,"Sebagai pelanggan, saya ingin kuota sesuai pembayaran.",Dua webhook sah dengan ID sama.,Keduanya diterima.,Hanya satu perubahan paket dan satu catatan tagihan.
+TL-24,6,Should,Operasi,"Sebagai admin, saya ingin memulihkan tugas gagal dengan aman.",Admin MFA aktif dan tugas di antrean gagal.,Saya memberi alasan dan mencoba ulang.,Satu tugas tercatat di audit. Tidak ada akses ke isi jurnal.

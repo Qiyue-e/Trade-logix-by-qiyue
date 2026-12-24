@@ -1,0 +1,64 @@
+# Kueri tidak dicatat karena tautan unduhan membawa tanda tangan.
+log_format tl '$remote_addr [$time_iso8601] "$request_method $uri" $status $body_bytes_sent $request_time $upstream_response_time $upstream_http_x_request_id';
+map $http_upgrade $connection_upgrade { default upgrade; '' ''; }
+limit_req_zone $binary_remote_addr zone=auth:10m rate=30r/m;
+limit_req_status 429;
+
+upstream api { server api:4000; keepalive 32; }
+upstream web { server web:3000; keepalive 16; }
+
+server {
+  listen 80 default_server;
+  location / { return 301 https://${APP_HOST}$request_uri; }
+}
+
+# Host yang tidak dikenal tidak dilayani.
+server {
+  listen 443 ssl default_server;
+  ssl_certificate /etc/nginx/tls/fullchain.pem;
+  ssl_certificate_key /etc/nginx/tls/privkey.pem;
+  return 444;
+}
+
+server {
+  listen 443 ssl;
+  http2 on;
+  server_name ${APP_HOST};
+  server_tokens off;
+  access_log /var/log/nginx/access.log tl;
+
+  ssl_certificate /etc/nginx/tls/fullchain.pem;
+  ssl_certificate_key /etc/nginx/tls/privkey.pem;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  ssl_session_cache shared:tls:10m;
+
+  gzip on;
+  gzip_types text/css application/javascript application/json image/svg+xml;
+  client_max_body_size 10m;
+
+  proxy_http_version 1.1;
+  proxy_set_header Host $host;
+  # Ditimpa, bukan ditambahkan, supaya alamat klien tidak dapat dipalsukan.
+  proxy_set_header X-Forwarded-For $remote_addr;
+  proxy_set_header X-Forwarded-Host $host;
+  proxy_set_header X-Forwarded-Proto https;
+  proxy_set_header Connection "";
+
+  location = /v1/live {
+    proxy_pass http://api;
+    # proxy_set_header di blok ini menggantikan seluruh daftar di atas.
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Host $host;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    # Ping protokol 20 detik menjaga koneksi tetap terbuka.
+    proxy_read_timeout 60s;
+    proxy_send_timeout 60s;
+    proxy_buffering off;
+  }
+  location /v1/auth/ { limit_req zone=auth burst=20 nodelay; proxy_pass http://api; }
+  location /v1/ { proxy_pass http://api; }
+  location / { proxy_pass http://web; }
+}

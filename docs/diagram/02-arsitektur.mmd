@@ -1,0 +1,14 @@
+flowchart TB
+  T["MT5 desktop atau VPS pengguna"] --> EA["EA MQL5 hanya-baca"]
+  EA -->|HTTPS| API["NestJS REST"]
+  W["Browser dan Next.js"] -->|Sesi HTTPS| API
+  API --> AU["Supabase Auth"]
+  API -->|Batch dan outbox| DB[("PostgreSQL")]
+  DB -->|Relay outbox| Q["Redis dan BullMQ"]
+  Q --> WK["Pekerja per akun"]
+  WK -->|Commit proyeksi| DB
+  WK --> O["Storage privat"]
+  WK --> N["Notifikasi"]
+  DB -->|Peristiwa tersimpan| WS["Gateway WebSocket"]
+  WS -->|WSS| W
+  API -->|Izin unggah| O

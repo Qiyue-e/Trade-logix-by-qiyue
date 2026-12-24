@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  --c-bg: #ffffff; --c-panel: #ffffff; --c-raised: #f3f4f6; --c-line: #e5e7eb; --c-field: #6b7280;
+  --c-ink: #111827; --c-mute: #4b5563;
+  --c-action: #2563eb; --c-link: #1d4ed8;
+  --c-up: #047857; --c-down: #b91c1c; --c-warn: #92400e;
+  --c-up-mark: #047857; --c-down-mark: #dc2626; --c-warn-mark: #d97706; --c-series: #2563eb;
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  --c-bg: #0b0f19; --c-panel: #111827; --c-raised: #1c2535; --c-line: #273244; --c-field: #6b7280;
+  --c-ink: #f9fafb; --c-mute: #9ca3af;
+  --c-action: #2563eb; --c-link: #60a5fa;
+  --c-up: #34d399; --c-down: #f87171; --c-warn: #fbbf24;
+  --c-up-mark: #10b981; --c-down-mark: #ef4444; --c-warn-mark: #f59e0b; --c-series: #3b82f6;
+  color-scheme: dark;
+}
+@theme inline {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-bg: var(--c-bg); --color-panel: var(--c-panel); --color-raised: var(--c-raised); --color-line: var(--c-line); --color-field: var(--c-field);
+  --color-ink: var(--c-ink); --color-mute: var(--c-mute); --color-action: var(--c-action); --color-link: var(--c-link);
+  --color-up: var(--c-up); --color-down: var(--c-down); --color-warn: var(--c-warn);
+  --color-up-mark: var(--c-up-mark); --color-down-mark: var(--c-down-mark); --color-warn-mark: var(--c-warn-mark);
+  --radius-card: 12px;
+  --default-transition-duration: 150ms;
+}
+@layer base {
+  html { font-family: var(--font-sans); -webkit-text-size-adjust: 100%; }
+  body { background: var(--c-bg); color: var(--c-ink); font-size: 14px; line-height: 1.5; }
+  h1, h2, h3 { text-wrap: balance; }
+  button, a, select, summary, [role="button"] { touch-action: manipulation; }
+  button:not(:disabled), summary, select { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--c-link); outline-offset: 2px; }
+  dialog::backdrop { background: rgb(0 0 0 / 0.6); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition-duration: 0s !important; animation-duration: 0s !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+}

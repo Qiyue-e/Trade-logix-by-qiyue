@@ -1,0 +1,14 @@
+{
+    "version":  "1.0.0",
+    "compilerBuild":  "5.0.0.6410",
+    "files":  {
+                  "TradeLogix.mq5":  {
+                                         "sha256":  "b41b510f1d9ff013d9f6f98074fba3534c2ee01c4ada5cdd9285ffc24787fab0",
+                                         "bytes":  39919
+                                     },
+                  "TradeLogix.ex5":  {
+                                         "sha256":  "31da8cc54a0ac434b437afe66dd41b01bda9a440de143832c774102779c4be5c",
+                                         "bytes":  107546
+                                     }
+              }
+}

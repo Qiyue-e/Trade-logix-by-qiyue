@@ -1,0 +1,223 @@
+erDiagram
+  users ||--o| user_profiles : "owner_id"
+  users ||--o{ trading_accounts : "owner_id"
+  trading_accounts ||--o| broker_connections : "account_id"
+  broker_connections ||--o| mt5_connections : "broker_id"
+  trading_accounts ||--o{ pairing_codes : "account_id"
+  trading_accounts ||--o{ orders : "account_id"
+  trading_accounts ||--o{ deals : "account_id"
+  trading_accounts ||--o{ positions : "account_id"
+  trading_accounts ||--o{ source_revisions : "account_id"
+  trading_accounts ||--o{ trades : "account_id"
+  trades ||--o{ trade_allocations : "trade_id"
+  deals ||--o{ trade_allocations : "deal_id"
+  users ||--o{ strategies : "owner_id"
+  strategies ||--o{ strategy_rules : "strategy_id"
+  users ||--o{ trading_sessions : "owner_id"
+  users ||--o{ emotions : "owner_id"
+  users ||--o{ trade_journals : "owner_id"
+  trades o|--o| trade_journals : "trade_id"
+  strategies o|--o{ trade_journals : "strategy_id"
+  trading_sessions o|--o{ trade_journals : "session_id"
+  emotions o|--o{ trade_journals : "before_emotion_id"
+  emotions o|--o{ trade_journals : "after_emotion_id"
+  trade_journals ||--o{ journal_revisions : "journal_id"
+  trade_journals ||--o{ trade_screenshots : "journal_id"
+  users ||--o{ tags : "owner_id"
+  trades ||--o{ trade_tags : "trade_id"
+  tags ||--o{ trade_tags : "tag_id"
+  users ||--o{ daily_reflections : "owner_id"
+  trading_accounts ||--o{ risk_settings : "account_id"
+  risk_settings ||--o{ risk_violations : "rule_id"
+  trading_accounts ||--o{ account_snapshots : "account_id"
+  trading_accounts ||--o{ balance_transactions : "account_id"
+  deals ||--o| balance_transactions : "deal_id"
+  trading_accounts ||--o{ daily_statistics : "account_id"
+  users ||--o{ notifications : "owner_id"
+  mt5_connections ||--o{ synchronization_logs : "connection_id"
+  mt5_connections ||--o{ synchronization_checkpoints : "connection_id"
+  mt5_connections ||--o{ ingest_batches : "connection_id"
+  trading_accounts ||--o{ outbox_events : "account_id"
+  users ||--o| subscriptions : "owner_id"
+  subscriptions ||--o{ billing_events : "subscription_id"
+  users o|--o{ audit_logs : "actor_id"
+  users ||--o{ jobs : "owner_id"
+  users ||--o{ insight_reports : "owner_id"
+  trading_accounts ||--o{ insight_reports : "account_id"
+  users ||--o{ file_uploads : "owner_id"
+  users ||--o{ idempotency_records : "owner_id"
+  trading_accounts ||--o{ symbol_specs : "account_id"
+  users {
+    uuid id PK
+    text email UK
+  }
+  user_profiles {
+    uuid id PK
+    uuid owner_id FK
+  }
+  trading_accounts {
+    uuid id PK
+    uuid owner_id FK
+  }
+  broker_connections {
+    uuid id PK
+    uuid account_id FK
+  }
+  mt5_connections {
+    uuid id PK
+    uuid broker_id FK
+  }
+  pairing_codes {
+    uuid id PK
+    uuid account_id FK
+    text code_hash UK
+  }
+  orders {
+    uuid id PK
+    uuid account_id FK
+  }
+  deals {
+    uuid id PK
+    uuid account_id FK
+  }
+  positions {
+    uuid id PK
+    uuid account_id FK
+  }
+  source_revisions {
+    uuid id PK
+    uuid account_id FK
+  }
+  trades {
+    uuid id PK
+    uuid account_id FK
+  }
+  trade_allocations {
+    uuid id PK
+    uuid trade_id FK
+    uuid deal_id FK
+  }
+  strategies {
+    uuid id PK
+    uuid owner_id FK
+  }
+  strategy_rules {
+    uuid id PK
+    uuid strategy_id FK
+  }
+  trading_sessions {
+    uuid id PK
+    uuid owner_id FK
+  }
+  emotions {
+    uuid id PK
+    uuid owner_id FK
+  }
+  trade_journals {
+    uuid id PK
+    uuid owner_id FK
+    uuid trade_id FK
+    uuid strategy_id FK
+    uuid session_id FK
+    uuid before_emotion_id FK
+    uuid after_emotion_id FK
+  }
+  journal_revisions {
+    uuid id PK
+    uuid journal_id FK
+  }
+  trade_screenshots {
+    uuid id PK
+    uuid journal_id FK
+    text object_key UK
+  }
+  tags {
+    uuid id PK
+    uuid owner_id FK
+  }
+  trade_tags {
+    uuid id PK
+    uuid trade_id FK
+    uuid tag_id FK
+  }
+  daily_reflections {
+    uuid id PK
+    uuid owner_id FK
+  }
+  risk_settings {
+    uuid id PK
+    uuid account_id FK
+  }
+  risk_violations {
+    uuid id PK
+    uuid rule_id FK
+  }
+  account_snapshots {
+    uuid id PK
+    uuid account_id FK
+  }
+  balance_transactions {
+    uuid id PK
+    uuid account_id FK
+    uuid deal_id FK
+  }
+  daily_statistics {
+    uuid id PK
+    uuid account_id FK
+  }
+  notifications {
+    uuid id PK
+    uuid owner_id FK
+  }
+  synchronization_logs {
+    uuid id PK
+    uuid connection_id FK
+  }
+  synchronization_checkpoints {
+    uuid id PK
+    uuid connection_id FK
+  }
+  ingest_batches {
+    uuid id PK
+    uuid connection_id FK
+  }
+  outbox_events {
+    uuid id PK
+    uuid account_id FK
+  }
+  subscriptions {
+    uuid id PK
+    uuid owner_id FK
+    text provider_ref UK
+  }
+  billing_events {
+    uuid id PK
+    uuid subscription_id FK
+    text event_ref UK
+  }
+  audit_logs {
+    uuid id PK
+    uuid actor_id FK
+  }
+  jobs {
+    uuid id PK
+    uuid owner_id FK
+  }
+  insight_reports {
+    uuid id PK
+    uuid owner_id FK
+    uuid account_id FK
+  }
+  file_uploads {
+    uuid id PK
+    uuid owner_id FK
+    text object_key UK
+  }
+  idempotency_records {
+    uuid id PK
+    uuid owner_id FK
+  }
+  symbol_specs {
+    uuid id PK
+    uuid account_id FK
+  }

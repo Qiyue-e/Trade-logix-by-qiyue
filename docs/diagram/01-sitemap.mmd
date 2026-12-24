@@ -1,0 +1,25 @@
+flowchart TB
+  H["01 Beranda"] --> L["02 Masuk"]
+  H --> R["03 Daftar"]
+  R --> O["04 Panduan"]
+  L --> D["05 Dashboard"]
+  O --> A["16 Akun trading"]
+  A --> C["17 Hubungkan MT5"]
+  C --> D
+  D --> J["06 Jurnal"]
+  D --> K["08 Kalender"]
+  D --> E["09 Analitik"]
+  D --> P["19 Profil"]
+  D --> N["18 Notifikasi"]
+  J --> T["07 Detail"]
+  K --> T
+  J --> B["12 Strategi"]
+  J --> Y["13 Psikologi"]
+  E --> V["10 Posisi"]
+  E --> X["11 Risiko"]
+  E --> I["14 Wawasan AI"]
+  E --> F["15 Laporan"]
+  P --> A
+  P --> S["20 Pengaturan"]
+  S --> G["21 Langganan"]
+  S -->|Admin MFA| M["22 Operasi"]

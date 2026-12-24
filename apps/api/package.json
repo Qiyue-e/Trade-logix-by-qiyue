@@ -1,0 +1,7 @@
+{ "name": "@tradelogix/api", "version": "1.0.0", "private": true, "type": "module",
+  "exports": { "./app": "./src/app.ts", "./lib/*": "./src/lib/*.ts" },
+  "scripts": { "start": "tsx src/main.ts" },
+  "dependencies": { "@nestjs/common": "^11.1.0", "@nestjs/core": "^11.1.0", "@nestjs/platform-express": "^11.1.0",
+    "@tradelogix/contracts": "workspace:*", "@tradelogix/db": "workspace:*", "@tradelogix/domain": "workspace:*",
+    "express": "^5.1.0", "jose": "^6.0.0", "pg": "^8.16.0", "reflect-metadata": "^0.2.2", "rxjs": "^7.8.0", "sharp": "^0.35.5", "tsx": "^4.23.0", "ws": "^8.18.0", "zod": "^4.1.0" },
+  "devDependencies": { "@types/express": "^5.0.0" } }

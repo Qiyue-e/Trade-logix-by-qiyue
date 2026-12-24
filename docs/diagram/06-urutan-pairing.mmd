@@ -1,0 +1,16 @@
+sequenceDiagram
+  autonumber
+  participant W as Web
+  participant A as API
+  participant T as Terminal MT5
+  participant E as EA MQL5
+  W->>A: POST /accounts/{accountId}/pairings
+  A->>W: Kode satu kali untuk lima menit
+  T->>E: Identitas server dan akun
+  E->>A: POST /connector/claim
+  A->>E: Token klaim berumur pendek
+  W->>A: GET /pairings/{id}
+  A->>W: Identitas tersamarkan
+  W->>A: POST /pairings/{id}/approve
+  E->>A: POST /connector/token
+  A->>E: Token terbatas dan generasi

@@ -1,0 +1,17 @@
+sequenceDiagram
+  autonumber
+  participant E as EA MQL5
+  participant T as Terminal MT5
+  participant A as API
+  participant D as PostgreSQL
+  participant K as Pekerja
+  E->>T: HistorySelect per rentang waktu server
+  T->>E: Daftar order dan deal
+  E->>T: Baca posisi dan akun saat ini
+  T->>E: Snapshot lengkap
+  E->>A: POST /connector/batches per potongan
+  A->>D: Simpan batch dan outbox
+  A->>E: 202 dan nomor bukti
+  D->>K: Jadwalkan pemrosesan
+  K->>D: Upsert dan periksa rentang utuh
+  K->>D: Majukan checkpoint dan simpan sync.completed

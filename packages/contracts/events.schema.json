@@ -1,0 +1,917 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TradeLogix WSS v1",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "sync.started"
+        },
+        "accountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "to": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "from",
+            "to"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "accountId",
+        "seq",
+        "eventId",
+        "at",
+        "data"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "sync.progress"
+        },
+        "accountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "processed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "expected": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "processed",
+            "expected"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "accountId",
+        "seq",
+        "eventId",
+        "at",
+        "data"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "sync.completed"
+        },
+        "accountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "matchedThrough": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "coverage": {
+              "type": "string",
+              "enum": [
+                "full",
+                "partial"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "matchedThrough",
+            "coverage"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "accountId",
+        "seq",
+        "eventId",
+        "at",
+        "data"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "sync.failed"
+        },
+        "accountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "retryable": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "code",
+            "retryable"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "accountId",
+        "seq",
+        "eventId",
+        "at",
+        "data"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "connection.changed"
+        },
+        "accountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "offline",
+                "online",
+                "stale",
+                "review"
+              ]
+            },
+            "lastSeen": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "lastSeen"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "accountId",
+        "seq",
+        "eventId",
+        "at",
+        "data"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "order.updated"
+        },
+        "accountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "ticket": {
+              "type": "string",
+              "pattern": "^[0-9]{1,20}$"
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "placed",
+                "filled",
+                "canceled",
+                "expired"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "ticket",
+            "state"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "accountId",
+        "seq",
+        "eventId",
+        "at",
+        "data"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "deal.revised"
+        },
+        "accountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "ticket": {
+              "type": "string",
+              "pattern": "^[0-9]{1,20}$"
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "ticket",
+            "revision"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "accountId",
+        "seq",
+        "eventId",
+        "at",
+        "data"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "position.opened"
+        },
+        "accountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "positionRef": {
+              "type": "string",
+              "pattern": "^[0-9]{1,20}$"
+            },
+            "symbol": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "volume": {
+              "type": "string",
+              "pattern": "^(?!0+(\\.0+)?$)[0-9]{1,16}(\\.[0-9]{1,16})?$"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "positionRef",
+            "symbol",
+            "volume"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "accountId",
+        "seq",
+        "eventId",
+        "at",
+        "data"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "position.updated"
+        },
+        "accountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "positionRef": {
+              "type": "string",
+              "pattern": "^[0-9]{1,20}$"
+            },
+            "sl": {
+              "type": "string",
+              "pattern": "^-?[0-9]{1,22}(\\.[0-9]{1,16})?$"
+            },
+            "tp": {
+              "type": "string",
+              "pattern": "^-?[0-9]{1,22}(\\.[0-9]{1,16})?$"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "positionRef",
+            "sl",
+            "tp"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "accountId",
+        "seq",
+        "eventId",
+        "at",
+        "data"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "position.partial"
+        },
+        "accountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "positionRef": {
+              "type": "string",
+              "pattern": "^[0-9]{1,20}$"
+            },
+            "remaining": {
+              "type": "string",
+              "pattern": "^(?!0+(\\.0+)?$)[0-9]{1,16}(\\.[0-9]{1,16})?$"
+            },
+            "bookedNet": {
+              "type": "string",
+              "pattern": "^-?[0-9]{1,22}(\\.[0-9]{1,16})?$"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "positionRef",
+            "remaining",
+            "bookedNet"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "accountId",
+        "seq",
+        "eventId",
+        "at",
+        "data"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "trade.closed"
+        },
+        "accountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "tradeId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "net": {
+              "type": "string",
+              "pattern": "^-?[0-9]{1,22}(\\.[0-9]{1,16})?$"
+            },
+            "currency": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "tradeId",
+            "net",
+            "currency"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "accountId",
+        "seq",
+        "eventId",
+        "at",
+        "data"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "account.updated"
+        },
+        "accountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "balance": {
+              "type": "string",
+              "pattern": "^-?[0-9]{1,22}(\\.[0-9]{1,16})?$"
+            },
+            "equity": {
+              "type": "string",
+              "pattern": "^-?[0-9]{1,22}(\\.[0-9]{1,16})?$"
+            },
+            "floating": {
+              "type": "string",
+              "pattern": "^-?[0-9]{1,22}(\\.[0-9]{1,16})?$"
+            },
+            "currency": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "asOf": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "balance",
+            "equity",
+            "floating",
+            "currency",
+            "asOf"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "accountId",
+        "seq",
+        "eventId",
+        "at",
+        "data"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "journal.updated"
+        },
+        "accountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "tradeId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "tradeId",
+            "revision"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "accountId",
+        "seq",
+        "eventId",
+        "at",
+        "data"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "risk.warning"
+        },
+        "accountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "ruleId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "threshold": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "observed": {
+              "type": "string",
+              "pattern": "^-?[0-9]{1,22}(\\.[0-9]{1,16})?$"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "ruleId",
+            "threshold",
+            "observed"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "accountId",
+        "seq",
+        "eventId",
+        "at",
+        "data"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "report.ready"
+        },
+        "accountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "jobId": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "jobId"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "accountId",
+        "seq",
+        "eventId",
+        "at",
+        "data"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "notification.created"
+        },
+        "accountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "notificationId": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "notificationId"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "accountId",
+        "seq",
+        "eventId",
+        "at",
+        "data"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "resync.required"
+        },
+        "accountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "enum": [
+                "cursor_expired",
+                "gap"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "reason"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "accountId",
+        "seq",
+        "eventId",
+        "at",
+        "data"
+      ]
+    }
+  ]
+}

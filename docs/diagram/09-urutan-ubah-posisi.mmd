@@ -1,0 +1,16 @@
+sequenceDiagram
+  autonumber
+  participant T as Terminal MT5
+  participant E as EA MQL5
+  participant A as API
+  participant K as Pekerja
+  participant D as PostgreSQL
+  T->>E: Notifikasi SL atau TP berubah
+  E->>T: Ambil ulang snapshot posisi
+  T->>E: Identifier sama dengan SL terbaru
+  E->>A: Batch posisi dan nomor urut
+  A->>D: Simpan setelah validasi
+  A->>E: ACK
+  D->>K: Proses per akun
+  K->>D: Perbarui posisi tanpa menambah trade
+  K->>D: Simpan position.updated

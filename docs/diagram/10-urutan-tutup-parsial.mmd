@@ -1,0 +1,16 @@
+sequenceDiagram
+  autonumber
+  participant T as Terminal MT5
+  participant E as EA MQL5
+  participant A as API
+  participant K as Pekerja
+  participant D as PostgreSQL
+  T->>E: Eksekusi keluar 0,40 lot
+  E->>T: Baca ulang histori dan posisi
+  T->>E: Sisa 0,60 lot
+  E->>A: Kirim deal dan snapshot
+  A->>D: Simpan bukti idempoten
+  A->>E: ACK
+  D->>K: Proses per akun
+  K->>D: Alokasikan hasil ke episode lama
+  K->>D: Simpan position.partial tanpa menambah kemenangan

@@ -1,0 +1,799 @@
+generator client {
+  provider = "prisma-client"
+  output   = "./generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model users {
+  id String @db.Uuid @id
+  email String @unique
+  role String @default("trader")
+  status String @default("pending")
+  verified_at DateTime? @db.Timestamptz(3)
+  policy_version String
+  last_auth DateTime? @db.Timestamptz(3)
+  credentials auth_credentials?
+  sessions auth_sessions[]
+  auth_tokens auth_tokens[]
+  mfa_factors mfa_factors[]
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  inv_user_profiles_owner_id user_profiles? @relation("user_profiles_owner_id")
+  inv_trading_accounts_owner_id trading_accounts[] @relation("trading_accounts_owner_id")
+  inv_strategies_owner_id strategies[] @relation("strategies_owner_id")
+  inv_trading_sessions_owner_id trading_sessions[] @relation("trading_sessions_owner_id")
+  inv_emotions_owner_id emotions[] @relation("emotions_owner_id")
+  inv_trade_journals_owner_id trade_journals[] @relation("trade_journals_owner_id")
+  inv_tags_owner_id tags[] @relation("tags_owner_id")
+  inv_daily_reflections_owner_id daily_reflections[] @relation("daily_reflections_owner_id")
+  inv_notifications_owner_id notifications[] @relation("notifications_owner_id")
+  inv_subscriptions_owner_id subscriptions? @relation("subscriptions_owner_id")
+  inv_audit_logs_actor_id audit_logs[] @relation("audit_logs_actor_id")
+  inv_jobs_owner_id jobs[] @relation("jobs_owner_id")
+  inv_insight_reports_owner_id insight_reports[] @relation("insight_reports_owner_id")
+  inv_file_uploads_owner_id file_uploads[] @relation("file_uploads_owner_id")
+  inv_idempotency_records_owner_id idempotency_records[] @relation("idempotency_records_owner_id")
+}
+
+model user_profiles {
+  id String @db.Uuid @id @default(uuid())
+  owner_id String @db.Uuid @unique
+  display_name String
+  locale String @default("id")
+  timezone String @default("Asia/Jakarta")
+  display_currency String @default("USD")
+  theme String @default("dark")
+  preferences Json
+  ai_consent_at DateTime? @db.Timestamptz(3)
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_owner_id users @relation("user_profiles_owner_id", fields: [owner_id], references: [id], onDelete: Restrict)
+}
+
+model trading_accounts {
+  id String @db.Uuid @id @default(uuid())
+  owner_id String @db.Uuid
+  alias String
+  source String
+  server_key String
+  login_hash String
+  login_mask String
+  currency String
+  digits Int
+  mode String
+  broker_zone String?
+  offset_rules Json?
+  status String @default("active")
+  /// Nomor urut siaran WSS terakhir. Dinaikkan di bawah kunci baris agar tanpa celah.
+  stream_seq BigInt @default(0)
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_owner_id users @relation("trading_accounts_owner_id", fields: [owner_id], references: [id], onDelete: Restrict)
+  inv_broker_connections_account_id broker_connections? @relation("broker_connections_account_id")
+  inv_pairing_codes_account_id pairing_codes[] @relation("pairing_codes_account_id")
+  inv_orders_account_id orders[] @relation("orders_account_id")
+  inv_deals_account_id deals[] @relation("deals_account_id")
+  inv_positions_account_id positions[] @relation("positions_account_id")
+  inv_source_revisions_account_id source_revisions[] @relation("source_revisions_account_id")
+  inv_trades_account_id trades[] @relation("trades_account_id")
+  inv_risk_settings_account_id risk_settings[] @relation("risk_settings_account_id")
+  inv_account_snapshots_account_id account_snapshots[] @relation("account_snapshots_account_id")
+  inv_balance_transactions_account_id balance_transactions[] @relation("balance_transactions_account_id")
+  inv_daily_statistics_account_id daily_statistics[] @relation("daily_statistics_account_id")
+  inv_outbox_events_account_id outbox_events[] @relation("outbox_events_account_id")
+  inv_insight_reports_account_id insight_reports[] @relation("insight_reports_account_id")
+  inv_symbol_specs_account_id symbol_specs[] @relation("symbol_specs_account_id")
+  @@unique([owner_id, server_key, login_hash])
+  @@index([owner_id, status])
+}
+
+model broker_connections {
+  id String @db.Uuid @id @default(uuid())
+  account_id String @db.Uuid @unique
+  provider String
+  status String
+  last_seen DateTime? @db.Timestamptz(3)
+  last_error String?
+  broker_connected Boolean @default(false)
+  resync_from DateTime? @db.Timestamptz(3)
+  resync_to DateTime? @db.Timestamptz(3)
+  matched_through DateTime? @db.Timestamptz(3)
+  processed Int @default(0)
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_account_id trading_accounts @relation("broker_connections_account_id", fields: [account_id], references: [id], onDelete: Restrict)
+  inv_mt5_connections_broker_id mt5_connections? @relation("mt5_connections_broker_id")
+}
+
+model mt5_connections {
+  id String @db.Uuid @id @default(uuid())
+  broker_id String @db.Uuid @unique
+  device_id String
+  token_hash String? @unique
+  /// Token lama tetap berlaku sampai token pengganti dipakai pertama kali.
+  prev_token_hash String? @unique
+  expires_at DateTime? @db.Timestamptz(3)
+  revoked_at DateTime? @db.Timestamptz(3)
+  generation Int
+  build String
+  ea_version String
+  seq BigInt
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_broker_id broker_connections @relation("mt5_connections_broker_id", fields: [broker_id], references: [id], onDelete: Restrict)
+  inv_synchronization_logs_connection_id synchronization_logs[] @relation("synchronization_logs_connection_id")
+  inv_synchronization_checkpoints_connection_id synchronization_checkpoints[] @relation("synchronization_checkpoints_connection_id")
+  inv_ingest_batches_connection_id ingest_batches[] @relation("ingest_batches_connection_id")
+  @@index([device_id])
+}
+
+model pairing_codes {
+  id String @db.Uuid @id @default(uuid())
+  account_id String @db.Uuid
+  code_hash String @unique
+  expires_at DateTime @db.Timestamptz(3)
+  attempts Int
+  claimed_at DateTime? @db.Timestamptz(3)
+  approved_at DateTime? @db.Timestamptz(3)
+  pending_device String?
+  claim Json?
+  claim_hash String? @unique
+  rejected_at DateTime? @db.Timestamptz(3)
+  consumed_at DateTime? @db.Timestamptz(3)
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_account_id trading_accounts @relation("pairing_codes_account_id", fields: [account_id], references: [id], onDelete: Restrict)
+  @@index([account_id, expires_at])
+}
+
+model orders {
+  id String @db.Uuid @id @default(uuid())
+  account_id String @db.Uuid
+  ticket String
+  position_ref String?
+  symbol String
+  kind String
+  side String
+  state String
+  volume Decimal @db.Decimal(38, 16)
+  remaining Decimal @db.Decimal(38, 16)
+  price Decimal? @db.Decimal(38, 16)
+  sl Decimal? @db.Decimal(38, 16)
+  tp Decimal? @db.Decimal(38, 16)
+  magic String?
+  comment String?
+  placed_at DateTime @db.Timestamptz(3)
+  ended_at DateTime? @db.Timestamptz(3)
+  observed_seq BigInt
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_account_id trading_accounts @relation("orders_account_id", fields: [account_id], references: [id], onDelete: Restrict)
+  @@unique([account_id, ticket])
+  @@index([account_id, position_ref])
+}
+
+model deals {
+  id String @db.Uuid @id @default(uuid())
+  account_id String @db.Uuid
+  ticket String
+  order_ticket String?
+  position_ref String?
+  symbol String?
+  entry String?
+  kind String
+  side String?
+  volume Decimal? @db.Decimal(38, 16)
+  price Decimal? @db.Decimal(38, 16)
+  sl Decimal? @db.Decimal(38, 16)
+  tp Decimal? @db.Decimal(38, 16)
+  profit Decimal @db.Decimal(38, 16)
+  commission Decimal @db.Decimal(38, 16)
+  swap Decimal @db.Decimal(38, 16)
+  fee Decimal @db.Decimal(38, 16)
+  magic String?
+  comment String?
+  broker_time_ms BigInt
+  offset_min Int?
+  happened_at DateTime? @db.Timestamptz(3)
+  revision Int
+  voided Boolean @default(false)
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_account_id trading_accounts @relation("deals_account_id", fields: [account_id], references: [id], onDelete: Restrict)
+  inv_trade_allocations_deal_id trade_allocations[] @relation("trade_allocations_deal_id")
+  inv_balance_transactions_deal_id balance_transactions? @relation("balance_transactions_deal_id")
+  @@unique([account_id, ticket])
+  @@index([account_id, happened_at])
+  @@index([account_id, position_ref])
+}
+
+model positions {
+  id String @db.Uuid @id @default(uuid())
+  account_id String @db.Uuid
+  position_ref String
+  ticket String
+  symbol String
+  side String
+  volume Decimal @db.Decimal(38, 16)
+  avg_price Decimal @db.Decimal(38, 16)
+  current_price Decimal? @db.Decimal(38, 16)
+  sl Decimal? @db.Decimal(38, 16)
+  tp Decimal? @db.Decimal(38, 16)
+  floating Decimal @db.Decimal(38, 16)
+  swap Decimal @db.Decimal(38, 16)
+  opened_at DateTime @db.Timestamptz(3)
+  observed_at DateTime @db.Timestamptz(3)
+  closed_at DateTime? @db.Timestamptz(3)
+  seq BigInt
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_account_id trading_accounts @relation("positions_account_id", fields: [account_id], references: [id], onDelete: Restrict)
+  @@unique([account_id, position_ref])
+  @@index([account_id, closed_at])
+}
+
+model source_revisions {
+  id String @db.Uuid @id @default(uuid())
+  account_id String @db.Uuid
+  kind String
+  source_key String
+  version Int
+  payload Json
+  reason String
+  observed_at DateTime @db.Timestamptz(3)
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_account_id trading_accounts @relation("source_revisions_account_id", fields: [account_id], references: [id], onDelete: Restrict)
+  @@unique([account_id, kind, source_key, version])
+}
+
+model trades {
+  id String @db.Uuid @id @default(uuid())
+  account_id String @db.Uuid
+  source String
+  episode_key String
+  symbol String
+  side String
+  total_lots Decimal @db.Decimal(38, 16)
+  open_lots Decimal @db.Decimal(38, 16)
+  entry_price Decimal @db.Decimal(38, 16)
+  exit_price Decimal? @db.Decimal(38, 16)
+  initial_sl Decimal? @db.Decimal(38, 16)
+  initial_tp Decimal? @db.Decimal(38, 16)
+  risk_amount Decimal? @db.Decimal(38, 16)
+  reward_amount Decimal? @db.Decimal(38, 16)
+  opened_at DateTime @db.Timestamptz(3)
+  closed_at DateTime? @db.Timestamptz(3)
+  duration_ms BigInt?
+  gross Decimal @db.Decimal(38, 16)
+  commission Decimal @db.Decimal(38, 16)
+  swap Decimal @db.Decimal(38, 16)
+  fee Decimal @db.Decimal(38, 16)
+  net Decimal @db.Decimal(38, 16)
+  state String
+  revision Int
+  deleted_at DateTime? @db.Timestamptz(3)
+  position_ref String?
+  review_reasons Json?
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_account_id trading_accounts @relation("trades_account_id", fields: [account_id], references: [id], onDelete: Restrict)
+  inv_trade_allocations_trade_id trade_allocations[] @relation("trade_allocations_trade_id")
+  inv_trade_journals_trade_id trade_journals? @relation("trade_journals_trade_id")
+  inv_trade_tags_trade_id trade_tags[] @relation("trade_tags_trade_id")
+  @@unique([account_id, episode_key])
+  @@index([account_id, closed_at])
+  @@index([account_id, symbol, opened_at])
+  @@index([account_id, position_ref])
+}
+
+model trade_allocations {
+  id String @db.Uuid @id @default(uuid())
+  trade_id String @db.Uuid
+  deal_id String @db.Uuid
+  leg String
+  volume Decimal @db.Decimal(38, 16)
+  gross Decimal @db.Decimal(38, 16)
+  commission Decimal @db.Decimal(38, 16)
+  swap Decimal @db.Decimal(38, 16)
+  fee Decimal @db.Decimal(38, 16)
+  basis String
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_trade_id trades @relation("trade_allocations_trade_id", fields: [trade_id], references: [id], onDelete: Restrict)
+  rel_deal_id deals @relation("trade_allocations_deal_id", fields: [deal_id], references: [id], onDelete: Restrict)
+  @@unique([trade_id, deal_id, leg])
+  @@index([deal_id])
+}
+
+model strategies {
+  id String @db.Uuid @id @default(uuid())
+  owner_id String @db.Uuid
+  name String
+  version Int
+  description String?
+  archived_at DateTime? @db.Timestamptz(3)
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_owner_id users @relation("strategies_owner_id", fields: [owner_id], references: [id], onDelete: Restrict)
+  inv_strategy_rules_strategy_id strategy_rules[] @relation("strategy_rules_strategy_id")
+  inv_trade_journals_strategy_id trade_journals[] @relation("trade_journals_strategy_id")
+  @@unique([owner_id, name, version])
+}
+
+model strategy_rules {
+  id String @db.Uuid @id @default(uuid())
+  strategy_id String @db.Uuid
+  section String
+  text String
+  ordinal Int
+  required Boolean @default(true)
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_strategy_id strategies @relation("strategy_rules_strategy_id", fields: [strategy_id], references: [id], onDelete: Restrict)
+  @@unique([strategy_id, section, ordinal])
+}
+
+model trading_sessions {
+  id String @db.Uuid @id @default(uuid())
+  owner_id String @db.Uuid
+  name String
+  timezone String
+  start_min Int
+  end_min Int
+  priority Int
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_owner_id users @relation("trading_sessions_owner_id", fields: [owner_id], references: [id], onDelete: Restrict)
+  inv_trade_journals_session_id trade_journals[] @relation("trade_journals_session_id")
+  @@unique([owner_id, name])
+}
+
+model emotions {
+  id String @db.Uuid @id @default(uuid())
+  owner_id String @db.Uuid
+  label String
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_owner_id users @relation("emotions_owner_id", fields: [owner_id], references: [id], onDelete: Restrict)
+  inv_trade_journals_before_emotion_id trade_journals[] @relation("trade_journals_before_emotion_id")
+  inv_trade_journals_after_emotion_id trade_journals[] @relation("trade_journals_after_emotion_id")
+  @@unique([owner_id, label])
+}
+
+model trade_journals {
+  id String @db.Uuid @id @default(uuid())
+  owner_id String @db.Uuid
+  trade_id String? @db.Uuid @unique
+  strategy_id String? @db.Uuid
+  session_id String? @db.Uuid
+  before_emotion_id String? @db.Uuid
+  after_emotion_id String? @db.Uuid
+  setup String?
+  market String?
+  entry_reason String?
+  exit_reason String?
+  mistakes Json?
+  checklist Json?
+  notes String?
+  lesson String?
+  rating Int?
+  reviewed_at DateTime? @db.Timestamptz(3)
+  revision Int
+  link_state String
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_owner_id users @relation("trade_journals_owner_id", fields: [owner_id], references: [id], onDelete: Restrict)
+  rel_trade_id trades? @relation("trade_journals_trade_id", fields: [trade_id], references: [id], onDelete: Restrict)
+  rel_strategy_id strategies? @relation("trade_journals_strategy_id", fields: [strategy_id], references: [id], onDelete: Restrict)
+  rel_session_id trading_sessions? @relation("trade_journals_session_id", fields: [session_id], references: [id], onDelete: Restrict)
+  rel_before_emotion_id emotions? @relation("trade_journals_before_emotion_id", fields: [before_emotion_id], references: [id], onDelete: Restrict)
+  rel_after_emotion_id emotions? @relation("trade_journals_after_emotion_id", fields: [after_emotion_id], references: [id], onDelete: Restrict)
+  inv_journal_revisions_journal_id journal_revisions[] @relation("journal_revisions_journal_id")
+  inv_trade_screenshots_journal_id trade_screenshots[] @relation("trade_screenshots_journal_id")
+}
+
+model journal_revisions {
+  id String @db.Uuid @id @default(uuid())
+  journal_id String @db.Uuid
+  revision Int
+  content Json
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_journal_id trade_journals @relation("journal_revisions_journal_id", fields: [journal_id], references: [id], onDelete: Restrict)
+  @@unique([journal_id, revision])
+}
+
+model trade_screenshots {
+  id String @db.Uuid @id @default(uuid())
+  journal_id String @db.Uuid
+  phase String
+  object_key String @unique
+  mime String
+  bytes BigInt
+  state String
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_journal_id trade_journals @relation("trade_screenshots_journal_id", fields: [journal_id], references: [id], onDelete: Restrict)
+  @@index([journal_id])
+}
+
+model tags {
+  id String @db.Uuid @id @default(uuid())
+  owner_id String @db.Uuid
+  label String
+  color String
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_owner_id users @relation("tags_owner_id", fields: [owner_id], references: [id], onDelete: Restrict)
+  inv_trade_tags_tag_id trade_tags[] @relation("trade_tags_tag_id")
+  @@unique([owner_id, label])
+}
+
+model trade_tags {
+  id String @db.Uuid @id @default(uuid())
+  trade_id String @db.Uuid
+  tag_id String @db.Uuid
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_trade_id trades @relation("trade_tags_trade_id", fields: [trade_id], references: [id], onDelete: Restrict)
+  rel_tag_id tags @relation("trade_tags_tag_id", fields: [tag_id], references: [id], onDelete: Restrict)
+  @@unique([trade_id, tag_id])
+  @@index([tag_id])
+}
+
+model daily_reflections {
+  id String @db.Uuid @id @default(uuid())
+  owner_id String @db.Uuid
+  day DateTime @db.Date
+  mood String
+  habits Json
+  before String?
+  after String?
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_owner_id users @relation("daily_reflections_owner_id", fields: [owner_id], references: [id], onDelete: Restrict)
+  @@unique([owner_id, day])
+}
+
+model risk_settings {
+  id String @db.Uuid @id @default(uuid())
+  account_id String @db.Uuid
+  version Int
+  basis String
+  timezone String
+  reset_min Int
+  per_trade_pct Decimal? @db.Decimal(38, 16)
+  daily_pct Decimal? @db.Decimal(38, 16)
+  weekly_pct Decimal? @db.Decimal(38, 16)
+  max_dd_pct Decimal? @db.Decimal(38, 16)
+  max_trades Int?
+  challenge Json?
+  effective_at DateTime @db.Timestamptz(3)
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_account_id trading_accounts @relation("risk_settings_account_id", fields: [account_id], references: [id], onDelete: Restrict)
+  inv_risk_violations_rule_id risk_violations[] @relation("risk_violations_rule_id")
+  @@unique([account_id, version])
+}
+
+model risk_violations {
+  id String @db.Uuid @id @default(uuid())
+  rule_id String @db.Uuid
+  rule_key String
+  period String
+  threshold Decimal @db.Decimal(38, 16)
+  observed Decimal @db.Decimal(38, 16)
+  evidence Json
+  acknowledged_at DateTime? @db.Timestamptz(3)
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_rule_id risk_settings @relation("risk_violations_rule_id", fields: [rule_id], references: [id], onDelete: Restrict)
+  @@unique([rule_id, rule_key, period, threshold])
+}
+
+model account_snapshots {
+  id String @db.Uuid @id @default(uuid())
+  account_id String @db.Uuid
+  observed_at DateTime @db.Timestamptz(3)
+  balance Decimal @db.Decimal(38, 16)
+  equity Decimal @db.Decimal(38, 16)
+  floating Decimal @db.Decimal(38, 16)
+  credit Decimal @db.Decimal(38, 16)
+  currency String
+  resolution String
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_account_id trading_accounts @relation("account_snapshots_account_id", fields: [account_id], references: [id], onDelete: Restrict)
+  @@unique([account_id, observed_at, resolution])
+}
+
+model balance_transactions {
+  id String @db.Uuid @id @default(uuid())
+  account_id String @db.Uuid
+  deal_id String @db.Uuid @unique
+  kind String
+  amount Decimal @db.Decimal(38, 16)
+  currency String
+  mapped_by String
+  state String
+  booked_at DateTime? @db.Timestamptz(3)
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_account_id trading_accounts @relation("balance_transactions_account_id", fields: [account_id], references: [id], onDelete: Restrict)
+  rel_deal_id deals @relation("balance_transactions_deal_id", fields: [deal_id], references: [id], onDelete: Restrict)
+  @@index([account_id, booked_at])
+}
+
+model daily_statistics {
+  id String @db.Uuid @id @default(uuid())
+  account_id String @db.Uuid
+  day DateTime @db.Date
+  timezone String
+  formula_version String
+  currency String
+  pnl Decimal @db.Decimal(38, 16)
+  closed_net Decimal @db.Decimal(38, 16)
+  count Int
+  wins Int
+  losses Int
+  equity_close Decimal? @db.Decimal(38, 16)
+  daily_return Decimal? @db.Decimal(38, 16)
+  coverage String
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_account_id trading_accounts @relation("daily_statistics_account_id", fields: [account_id], references: [id], onDelete: Restrict)
+  @@unique([account_id, day, timezone, formula_version])
+}
+
+model notifications {
+  id String @db.Uuid @id @default(uuid())
+  owner_id String @db.Uuid
+  dedup_key String
+  channel String
+  kind String
+  data Json
+  state String
+  read_at DateTime? @db.Timestamptz(3)
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_owner_id users @relation("notifications_owner_id", fields: [owner_id], references: [id], onDelete: Restrict)
+  @@unique([owner_id, dedup_key, channel])
+  @@index([owner_id, created_at])
+}
+
+model synchronization_logs {
+  id String @db.Uuid @id @default(uuid())
+  connection_id String @db.Uuid
+  trace_id String
+  status String
+  from_at DateTime? @db.Timestamptz(3)
+  to_at DateTime? @db.Timestamptz(3)
+  error_code String?
+  processed Int
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_connection_id mt5_connections @relation("synchronization_logs_connection_id", fields: [connection_id], references: [id], onDelete: Restrict)
+  @@index([connection_id, created_at])
+}
+
+model synchronization_checkpoints {
+  id String @db.Uuid @id @default(uuid())
+  connection_id String @db.Uuid
+  stream String
+  complete_through DateTime? @db.Timestamptz(3)
+  seq BigInt
+  generation Int
+  cursor String?
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_connection_id mt5_connections @relation("synchronization_checkpoints_connection_id", fields: [connection_id], references: [id], onDelete: Restrict)
+  @@unique([connection_id, stream, generation])
+}
+
+model ingest_batches {
+  id String @db.Uuid @id @default(uuid())
+  connection_id String @db.Uuid
+  generation Int
+  seq BigInt
+  idempotency_key String
+  checksum String
+  body Json
+  state String
+  attempts Int @default(0)
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_connection_id mt5_connections @relation("ingest_batches_connection_id", fields: [connection_id], references: [id], onDelete: Restrict)
+  @@unique([connection_id, generation, seq])
+  @@unique([connection_id, idempotency_key])
+  @@index([state, created_at])
+}
+
+model outbox_events {
+  id String @db.Uuid @id @default(uuid())
+  account_id String @db.Uuid
+  topic String
+  seq BigInt
+  payload Json
+  attempts Int
+  published_at DateTime? @db.Timestamptz(3)
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_account_id trading_accounts @relation("outbox_events_account_id", fields: [account_id], references: [id], onDelete: Restrict)
+  @@unique([account_id, seq])
+  @@index([published_at, created_at])
+}
+
+model subscriptions {
+  id String @db.Uuid @id @default(uuid())
+  owner_id String @db.Uuid @unique
+  plan String
+  status String
+  provider_ref String? @unique
+  valid_to DateTime? @db.Timestamptz(3)
+  grace_to DateTime? @db.Timestamptz(3)
+  limits Json
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_owner_id users @relation("subscriptions_owner_id", fields: [owner_id], references: [id], onDelete: Restrict)
+  inv_billing_events_subscription_id billing_events[] @relation("billing_events_subscription_id")
+}
+
+model billing_events {
+  id String @db.Uuid @id @default(uuid())
+  subscription_id String @db.Uuid
+  event_ref String @unique
+  amount Decimal @db.Decimal(38, 16)
+  currency String
+  invoice_ref String
+  status String
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_subscription_id subscriptions @relation("billing_events_subscription_id", fields: [subscription_id], references: [id], onDelete: Restrict)
+  @@index([subscription_id, created_at])
+}
+
+model audit_logs {
+  id String @db.Uuid @id @default(uuid())
+  actor_id String? @db.Uuid
+  action String
+  object_type String
+  object_key String
+  request_id String
+  reason String?
+  metadata Json?
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_actor_id users? @relation("audit_logs_actor_id", fields: [actor_id], references: [id], onDelete: Restrict)
+  @@index([actor_id, created_at])
+}
+
+model jobs {
+  id String @db.Uuid @id @default(uuid())
+  owner_id String @db.Uuid
+  kind String
+  params Json
+  state String
+  object_key String?
+  expires_at DateTime? @db.Timestamptz(3)
+  error_code String?
+  attempts Int @default(0)
+  idempotency_ref String?
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_owner_id users @relation("jobs_owner_id", fields: [owner_id], references: [id], onDelete: Restrict)
+  @@index([owner_id, created_at])
+  @@index([state, created_at])
+}
+
+model insight_reports {
+  id String @db.Uuid @id @default(uuid())
+  owner_id String @db.Uuid
+  account_id String @db.Uuid
+  period_start DateTime @db.Timestamptz(3)
+  period_end DateTime @db.Timestamptz(3)
+  formula_version String
+  evidence Json
+  result Json
+  consent_at DateTime @db.Timestamptz(3)
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_owner_id users @relation("insight_reports_owner_id", fields: [owner_id], references: [id], onDelete: Restrict)
+  rel_account_id trading_accounts @relation("insight_reports_account_id", fields: [account_id], references: [id], onDelete: Restrict)
+  @@index([owner_id, period_end])
+}
+
+model file_uploads {
+  id String @db.Uuid @id @default(uuid())
+  owner_id String @db.Uuid
+  object_key String @unique
+  kind String
+  mime String
+  bytes BigInt
+  state String
+  expires_at DateTime @db.Timestamptz(3)
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_owner_id users @relation("file_uploads_owner_id", fields: [owner_id], references: [id], onDelete: Restrict)
+  @@index([owner_id, state])
+}
+
+model idempotency_records {
+  id String @db.Uuid @id @default(uuid())
+  owner_id String @db.Uuid
+  endpoint String
+  key_hash String
+  body_hash String
+  response Json
+  expires_at DateTime @db.Timestamptz(3)
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_owner_id users @relation("idempotency_records_owner_id", fields: [owner_id], references: [id], onDelete: Restrict)
+  @@unique([owner_id, endpoint, key_hash])
+}
+
+model symbol_specs {
+  id String @db.Uuid @id @default(uuid())
+  account_id String @db.Uuid
+  symbol String
+  tick_size Decimal @db.Decimal(38, 16)
+  tick_loss Decimal @db.Decimal(38, 16)
+  volume_min Decimal @db.Decimal(38, 16)
+  volume_max Decimal @db.Decimal(38, 16)
+  volume_step Decimal @db.Decimal(38, 16)
+  observed_at DateTime @db.Timestamptz(3)
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_account_id trading_accounts @relation("symbol_specs_account_id", fields: [account_id], references: [id], onDelete: Restrict)
+  @@unique([account_id, symbol])
+}
+
+// Tabel identitas. Hanya peran sistem yang dapat mengaksesnya, lihat migrasi keamanan.
+
+model auth_credentials {
+  user_id String @db.Uuid @id
+  password_hash String?
+  google_sub String? @unique
+  user users @relation(fields: [user_id], references: [id], onDelete: Cascade)
+}
+
+model auth_sessions {
+  id String @db.Uuid @id @default(uuid())
+  user_id String @db.Uuid
+  secret_hash String
+  secret_used Boolean @default(false)
+  prev_hash String?
+  rotated_at DateTime @db.Timestamptz(3) @default(now())
+  device String
+  restricted Boolean @default(false)
+  mfa_at DateTime? @db.Timestamptz(3)
+  authenticated_at DateTime @db.Timestamptz(3)
+  last_seen DateTime @db.Timestamptz(3) @default(now())
+  expires_at DateTime @db.Timestamptz(3)
+  revoked_at DateTime? @db.Timestamptz(3)
+  user users @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  @@index([user_id])
+}
+
+model auth_tokens {
+  id String @db.Uuid @id @default(uuid())
+  user_id String @db.Uuid
+  kind String
+  token_hash String @unique
+  expires_at DateTime @db.Timestamptz(3)
+  used_at DateTime? @db.Timestamptz(3)
+  user users @relation(fields: [user_id], references: [id], onDelete: Cascade)
+}
+
+model mfa_factors {
+  id String @db.Uuid @id @default(uuid())
+  user_id String @db.Uuid
+  secret_enc String
+  verified_at DateTime? @db.Timestamptz(3)
+  last_step BigInt @default(0)
+  user users @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  @@index([user_id])
+}

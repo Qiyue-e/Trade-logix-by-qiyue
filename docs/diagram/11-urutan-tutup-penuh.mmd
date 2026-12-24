@@ -1,0 +1,16 @@
+sequenceDiagram
+  autonumber
+  participant T as Terminal MT5
+  participant E as EA MQL5
+  participant A as API
+  participant K as Pekerja
+  participant D as PostgreSQL
+  T->>E: Eksekusi keluar 0,60 lot
+  E->>T: Baca deal penutup dan posisi aktif
+  T->>E: Tidak ada sisa volume
+  E->>A: Kirim snapshot lengkap dan deal
+  A->>D: Simpan dan jadwalkan
+  A->>E: ACK
+  D->>K: Cocokkan seluruh alokasi
+  K->>D: Tutup episode dan perbarui hari terkait
+  K->>D: Terbitkan trade.closed setelah commit

@@ -1,0 +1,2 @@
+{ "name": "@tradelogix/contracts", "version": "1.0.0", "private": true, "type": "module", "exports": "./src/index.ts",
+  "dependencies": { "ajv": "^8.17.0", "ajv-formats": "^3.0.1" } }

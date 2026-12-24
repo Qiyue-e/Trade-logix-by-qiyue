@@ -1,0 +1,16 @@
+sequenceDiagram
+  autonumber
+  participant T as Terminal MT5
+  participant E as EA MQL5
+  participant A as API
+  participant K as Pekerja
+  participant D as PostgreSQL
+  T->>E: OnTradeTransaction
+  E->>E: Tandai posisi untuk dibaca ulang
+  E->>T: OnTimer membaca order dan deal
+  T->>E: Posisi baru 1 lot
+  E->>A: Batch perubahan
+  A->>D: Simpan bukti
+  A->>E: ACK
+  D->>K: Jadwalkan normalisasi
+  K->>D: Buat episode dan position.opened

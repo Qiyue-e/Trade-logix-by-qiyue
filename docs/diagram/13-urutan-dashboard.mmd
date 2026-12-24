@@ -1,0 +1,17 @@
+sequenceDiagram
+  autonumber
+  participant W as Web
+  participant A as API
+  participant D as PostgreSQL
+  participant K as Pekerja
+  participant G as Gateway WSS
+  W->>A: GET overview
+  A->>D: Baca snapshot konsisten beserta cursor
+  A->>W: Snapshot dan cursor
+  W->>G: Subscribe dengan afterSeq
+  G->>A: Periksa sesi dan kepemilikan
+  K->>D: Commit proyeksi dan outbox
+  D->>G: Relay event baru
+  G->>W: account.updated dengan seq
+  W->>W: Terapkan jika berurutan
+  W->>A: Baca ulang bila ada celah di luar retensi

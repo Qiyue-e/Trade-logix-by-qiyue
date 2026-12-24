@@ -1,0 +1,18 @@
+packages:
+  - apps/*
+  - packages/*
+onlyBuiltDependencies:
+  - "@prisma/engines"
+  - "@embedded-postgres/windows-x64"
+  - "@embedded-postgres/linux-x64"
+  - "@embedded-postgres/darwin-arm64"
+  - esbuild
+  - prisma
+  - sharp
+# Paket turunan dinaikkan karena versi yang diminta induknya punya celah keamanan.
+overrides:
+  effect: ^3.22.1
+  mysql2: ^3.25.0
+  sharp: ^0.35.5
+  unzipper: ^0.12.5
+  exceljs>uuid: ^11.1.1

@@ -1,0 +1,82 @@
+# Pilot satu mesin. Jalankan dari akar repositori:
+#   docker compose --env-file infra/.env.production -f infra/compose.yaml up -d --build
+name: tradelogix
+
+x-server: &server
+  image: tradelogix-server:${RELEASE:-local}
+  build: { context: .., dockerfile: infra/server.Dockerfile }
+  env_file: .env.production
+  environment:
+    APP_ENV: production
+    TRUST_PROXY: "1"
+    DATABASE_URL: postgresql://tradelogix_app:${DB_APP_PASSWORD:?isi DB_APP_PASSWORD}@db:5432/tradelogix
+    DATABASE_SYSTEM_URL: postgresql://tradelogix_system:${DB_SYSTEM_PASSWORD:?isi DB_SYSTEM_PASSWORD}@db:5432/tradelogix
+  restart: unless-stopped
+  volumes: [files:/data]
+  networks: [internal, outbound]
+  logging: &logging { driver: json-file, options: { max-size: 20m, max-file: "5" } }
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: tradelogix
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:?isi DB_OWNER_PASSWORD}
+    volumes: [db:/var/lib/postgresql/data]
+    networks: [internal]
+    restart: unless-stopped
+    logging: *logging
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "postgres", "-d", "tradelogix"], interval: 5s, timeout: 3s, retries: 20 }
+
+  migrate:
+    <<: *server
+    command: ["node", "--import", "tsx", "../../packages/db/src/setup.ts"]
+    # Hanya layanan ini yang memegang kata sandi pemilik tabel.
+    environment:
+      DATABASE_MIGRATION_URL: postgresql://postgres:${DB_OWNER_PASSWORD}@db:5432/tradelogix
+      DATABASE_URL: postgresql://tradelogix_app:${DB_APP_PASSWORD}@db:5432/tradelogix
+      DATABASE_SYSTEM_URL: postgresql://tradelogix_system:${DB_SYSTEM_PASSWORD}@db:5432/tradelogix
+    restart: "no"
+    depends_on: { db: { condition: service_healthy } }
+
+  api:
+    <<: *server
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/v1/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  worker:
+    <<: *server
+    working_dir: /app/apps/worker
+    depends_on: { migrate: { condition: service_completed_successfully } }
+
+  web:
+    image: tradelogix-web:${RELEASE:-local}
+    build: { context: .., dockerfile: infra/web.Dockerfile }
+    networks: [internal]
+    restart: unless-stopped
+    logging: *logging
+
+  nginx:
+    image: nginx:1.28
+    ports: ["80:80", "443:443"]
+    environment: { APP_HOST: "${APP_HOST:?isi APP_HOST}" }
+    volumes:
+      - ./nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ${TLS_DIR:?isi TLS_DIR}:/etc/nginx/tls:ro
+    networks: [internal, outbound]
+    depends_on: { api: { condition: service_healthy }, web: { condition: service_started } }
+    restart: unless-stopped
+    logging: *logging
+
+networks:
+  internal: { internal: true }
+  outbound: {}
+
+volumes:
+  db: {}
+  files: {}

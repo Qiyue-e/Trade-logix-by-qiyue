@@ -1,0 +1,17 @@
+sequenceDiagram
+  autonumber
+  participant W as Web
+  participant E as EA MQL5
+  participant A as API
+  participant T as Terminal MT5
+  participant K as Pekerja
+  A->>W: Status terputus setelah heartbeat habis
+  T->>E: Terminal tersambung kembali
+  E->>A: Kirim heartbeat dan identitas
+  A->>E: Baca ulang dari checkpoint dikurangi overlap
+  E->>T: Ambil histori dan snapshot
+  T->>E: Deal tersisa serta revisi
+  E->>A: Unggah ulang dengan kunci stabil
+  A->>K: Cocokkan sumber dan bangun ulang agregat
+  K->>A: Hasil rekonsiliasi
+  A->>W: GET status dan waktu cocok terakhir

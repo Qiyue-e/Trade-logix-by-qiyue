@@ -1,0 +1,3 @@
+{ "name": "@tradelogix/db", "version": "1.0.0", "private": true, "type": "module", "exports": "./src/index.ts",
+  "scripts": { "generate": "prisma generate --config prisma.config.ts" },
+  "dependencies": { "@tradelogix/domain": "workspace:*", "@prisma/adapter-pg": "7.10.1", "@prisma/client": "7.10.1", "dotenv": "^17.0.0", "pg": "^8.16.0", "prisma": "7.10.1" } }

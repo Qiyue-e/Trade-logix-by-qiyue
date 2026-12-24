@@ -1,0 +1,16 @@
+sequenceDiagram
+  autonumber
+  participant U as Pengguna
+  participant W as Web
+  participant A as API
+  participant S as Auth
+  participant D as PostgreSQL
+  U->>W: Daftar dan setujui kebijakan
+  W->>A: POST /auth/register
+  A->>S: Buat identitas
+  S->>U: Kirim tautan verifikasi
+  U->>W: Buka tautan
+  W->>A: POST /auth/verify
+  A->>S: Validasi token
+  A->>D: Simpan profil unik menurut subjek
+  A->>W: Buka panduan
