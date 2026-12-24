@@ -38,6 +38,18 @@ pnpm admin:grant nama@contoh.id admin "Alasan pemberian peran"
 
 ## Menghubungkan MT5
 
+Ada dua cara di **Akun trading → Hubungkan MT5**.
+
+### Login broker
+
+Isi tipe akun, nomor login, **kata sandi investor**, dan nama server, misalnya server Exness. TradeLogix menjalankan salinan MT5 tersendiri di latar belakang dan tidak mengubah MT5 yang Anda pakai.
+
+- Server TradeLogix harus berjalan di Windows dengan MetaTrader 5 terpasang.
+- Server broker harus pernah dibuka di MT5 komputer itu. Kalau belum, buka MT5, cari nama broker di File → Open an Account, lalu coba lagi.
+- Kata sandi trading utama ditolak. Kata sandi investor dibuat di Tools → Options → Server → Change.
+
+### Pasang EA sendiri
+
 1. Buka **Akun trading → Hubungkan MT5** dan unduh EA.
 2. Simpan berkas `.ex5` ke `MQL5/Experts` pada folder data terminal.
 3. Di MT5 buka Tools → Options → Expert Advisors, izinkan WebRequest, lalu tambahkan alamat TradeLogix.
@@ -57,6 +69,7 @@ powershell -File connectors/mt5/build.ps1
 | `apps/web` | Antarmuka Next.js |
 | `apps/api` | API NestJS dan WebSocket `/v1/live` |
 | `apps/worker` | Pengolahan data MT5, laporan, impor, notifikasi, AI |
+| `apps/terminal` | Penghubung login broker, menjalankan MT5 di Windows |
 | `packages/domain` | Rumus uang, trade, statistik, dan risiko |
 | `packages/contracts` | OpenAPI dan validasi permintaan |
 | `packages/db` | Skema Prisma, migrasi, dan kebijakan RLS |

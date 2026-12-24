@@ -18,6 +18,9 @@ Kontrak utama ada di `packages/contracts/openapi.json`. Rute berikut ditambahkan
 | PUT /accounts/{accountId}/broker-time | Pilih aturan waktu server broker. |
 | GET /accounts/{accountId}/flows | Daftar deposit, penarikan, dan biaya. |
 | PATCH /flows/{id} | Koreksi jenis arus dana. |
+| GET /terminal-logins/options | Ketersediaan login broker dan nama server yang dikenal MT5 di mesin server. |
+| POST /terminal-logins | Simpan login investor terenkripsi dan mulai menyambung. Perlu autentikasi ulang. |
+| GET /accounts/{accountId}/terminal | Kemajuan login broker dan alasan bila gagal. Tidak memuat login atau kata sandi. |
 | POST /pairings/{id}/reject | Tolak terminal yang tidak dikenal. |
 | GET /accounts/{accountId}/journal | Daftar jurnal dengan filter dan pencarian. |
 | GET /accounts/{accountId}/day | Baris penyusun hasil satu tanggal. |

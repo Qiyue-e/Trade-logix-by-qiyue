@@ -5,5 +5,5 @@
     "experimentalDecorators": true, "resolveJsonModule": true, "allowImportingTsExtensions": true,
     "noEmit": true, "types": ["node"]
   },
-  "include": ["packages/*/src", "packages/db/prisma.config.ts", "apps/api/src", "apps/worker/src", "scripts", "tests", "vitest.config.ts"]
+  "include": ["packages/*/src", "packages/db/prisma.config.ts", "apps/api/src", "apps/worker/src", "apps/terminal/src", "scripts", "tests", "vitest.config.ts"]
 }

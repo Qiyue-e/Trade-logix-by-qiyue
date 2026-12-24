@@ -3,10 +3,11 @@ import { Controller, Req as R } from "@nestjs/common"
 import {
   D, LEDGER_KINDS, brokerOffset, contractStatus, isZone, localDay, openExposure, periodLoss, periodStart, positionSize, str, type LedgerKind, type OffsetRule,
 } from "@tradelogix/domain"
-import { accountMetrics, asOwner, asSystem, audit, bookRows, canonical, cfg, closedTrades, emit, enqueue, externalFlows, hashToken, isUniqueViolation, notify, randomToken, sha256, sumBook, wakeWorker, type Filter, type GroupBy, type Tx } from "@tradelogix/db"
+import { accountMetrics, asOwner, asSystem, audit, bookRows, canonical, cfg, closedTrades, decrypt, emit, encrypt, enqueue, externalFlows, hashToken, isUniqueViolation, notify, randomToken, sha256, sumBook, wakeTerminal, wakeWorker, type Filter, type GroupBy, type Tx } from "@tradelogix/db"
 import { z } from "zod"
 import { ApiError, Ext, Op, conflict, invalid, notFound, type Req } from "./lib/http.ts"
 import { accountOut, before, connState, dealOut, decodeCursor, iso, orderOut, ownAccount, page, positionOut, tradeOut, type Account } from "./lib/map.ts"
+import { limit } from "./lib/limits.ts"
 import { effectiveLimits } from "./lib/plan.ts"
 
 const id = (r: Req) => String(r.params.accountId)
@@ -24,8 +25,25 @@ export async function zoneOf(tx: Tx, userId: string, given?: string) {
   if (given && !isZone(given)) throw invalid("Zona waktu tidak dikenal", "INVALID_TIMEZONE")
   return given ?? (await tx.user_profiles.findUniqueOrThrow({ where: { owner_id: userId } })).timezone
 }
+/** Ikat identitas broker dari klaim terminal ke akun, lalu izinkan terminal menukar token. */
+async function approvePairing(tx: Tx, p: { id: string; claim: unknown; rejected_at: Date | null; expires_at: Date; rel_account_id: Account }) {
+  const c = p.claim as any
+  const a = p.rel_account_id
+  if (p.rejected_at || p.expires_at <= new Date()) throw conflict("PAIRING_EXPIRED", "Permintaan ini sudah tidak berlaku")
+  if ((await activeMt5(tx, a.owner_id, a.id)) >= (await effectiveLimits(tx, a.owner_id)).mt5Accounts) throw new ApiError(403, "QUOTA_EXCEEDED", "Kuota akun MT5 aktif sudah terpakai")
+  const same = a.server_key === c.server && a.login_hash === c.loginHash
+  if (!same && (await tx.deals.count({ where: { account_id: a.id } }))) throw conflict("ACCOUNT_MISMATCH", "Terminal memakai akun lain. Histori akun ini tidak boleh berganti identitas.")
+  if (!same && (await tx.trading_accounts.count({ where: { owner_id: a.owner_id, server_key: c.server, login_hash: c.loginHash, id: { not: a.id } } }))) throw conflict("ACCOUNT_ALREADY_CONNECTED", "Akun MT5 ini sudah ada di daftar akun Anda")
+  const digits = new Intl.NumberFormat("en", { style: "currency", currency: c.currency }).resolvedOptions().maximumFractionDigits ?? 2
+  await tx.trading_accounts.update({ where: { id: a.id }, data: { server_key: c.server, login_hash: c.loginHash, login_mask: c.loginMask, mode: c.mode, currency: c.currency, digits } })
+  const { count } = await tx.pairing_codes.updateMany({ where: { id: p.id, approved_at: null, rejected_at: null }, data: { approved_at: new Date(), expires_at: new Date(Date.now() + cfg.pairingTtl * 1000) } })
+  if (!count) throw conflict("PAIRING_EXPIRED", "Permintaan ini sudah tidak berlaku")
+}
 const activeMt5 = (tx: Tx, ownerId: string, except?: string) =>
   tx.mt5_connections.count({ where: { revoked_at: null, token_hash: { not: null }, rel_broker_id: { rel_account_id: { owner_id: ownerId, ...(except ? { id: { not: except } } : {}) } } } })
+
+/** Penghubung MT5 melapor setiap 5 detik. */
+const HOST_TTL = 20_000
 
 @Controller()
 export class AccountsController {
@@ -139,6 +157,51 @@ export class AccountsController {
     })
   }
 
+  // ---- Login broker ---------------------------------------------------------------------------
+
+  @Ext("get", "terminal-logins/options")
+  loginOptions() {
+    return asSystem(async (tx) => {
+      const h = await tx.terminal_hosts.findFirst({ where: { seen_at: { gt: new Date(Date.now() - HOST_TTL) } }, orderBy: { seen_at: "desc" } })
+      return { available: !!h, servers: (h?.servers as string[] | undefined) ?? [] }
+    })
+  }
+
+  /** Simpan login investor. Penghubung di mesin Windows menjalankannya; kata sandi tidak pernah dikirim kembali. */
+  @Ext("post", "terminal-logins", { recent: true, status: 202, schema: z.object({
+    accountId: z.uuid().optional(), alias: z.string().trim().min(1).max(80).optional(), server: z.string().trim().regex(/^[\w .-]{3,64}$/, "nama server tidak dikenal"),
+    login: z.string().trim().regex(/^\d{3,20}$/, "nomor akun hanya berisi angka"), password: z.string().regex(/^[\x21-\x7e]{4,64}$/, "kata sandi memuat karakter yang tidak didukung"), historyDays: z.union([z.literal(90), z.literal(365), z.literal(1825)]).default(90),
+  }).refine((b) => b.accountId || b.alias, { message: "nama akun wajib diisi", path: ["alias"] }) })
+  connectLogin(@R() r: Req) {
+    const b = r.body
+    limit(`terminal-login:${r.userId}`, 10, 900)
+    return asSystem(async (tx) => {
+      if (!(await tx.terminal_hosts.count({ where: { seen_at: { gt: new Date(Date.now() - HOST_TTL) } } }))) throw new ApiError(503, "TERMINAL_HOST_OFFLINE", "Penghubung MT5 tidak berjalan di server ini")
+      if ((await activeMt5(tx, r.userId, b.accountId)) >= (await effectiveLimits(tx, r.userId)).mt5Accounts) throw new ApiError(403, "QUOTA_EXCEEDED", "Kuota akun MT5 aktif sudah terpakai. Putuskan koneksi lain lebih dulu.")
+      const currency = (await tx.user_profiles.findUniqueOrThrow({ where: { owner_id: r.userId } })).display_currency
+      const a = b.accountId ? await ownAccount(tx, r.userId, b.accountId)
+        : await tx.trading_accounts.create({ data: { owner_id: r.userId, alias: b.alias, source: "mt5", currency, digits: 2, mode: "hedging", server_key: "pending", login_hash: randomUUID(), login_mask: "" } })
+      if (a.source !== "mt5") throw invalid("Akun manual tidak dapat dihubungkan ke MT5")
+      if (a.server_key !== "pending" && a.login_hash !== hashToken(sha256(`${a.server_key}|${b.login}`)) && (await tx.deals.count({ where: { account_id: a.id } }))) throw conflict("ACCOUNT_MISMATCH", "Akun ini berisi histori nomor lain. Buat akun baru untuk nomor tersebut.")
+      const data = { server: b.server, secret_enc: encrypt(JSON.stringify({ login: b.login, password: b.password })), state: "queued", error: null, symbol: null, pairing_id: null }
+      await tx.terminal_logins.upsert({ where: { account_id: a.id }, create: { account_id: a.id, ...data }, update: { ...data, version: { increment: 1 } } })
+      const now = new Date()
+      const span = { resync_from: new Date(+now - b.historyDays * 86_400_000), resync_to: now }
+      await tx.broker_connections.upsert({ where: { account_id: a.id }, create: { account_id: a.id, provider: "mt5-ea", status: "pending", ...span }, update: span })
+      await audit(tx, { actor: r.userId, action: "connection.login_saved", type: "account", key: a.id, requestId: r.requestId })
+      await wakeTerminal(tx)
+      return { accountId: a.id, state: "queued" }
+    })
+  }
+
+  @Ext("get", "accounts/:accountId/terminal")
+  loginState(@R() r: Req) {
+    return asSystem(async (tx) => {
+      const t = await tx.terminal_logins.findUnique({ where: { account_id: (await ownAccount(tx, r.userId, id(r))).id } })
+      return t ? { state: t.state, error: t.error, server: t.server, updatedAt: iso(t.updated_at) } : { state: "none", error: null, server: null, updatedAt: null }
+    })
+  }
+
   // ---- Pairing -------------------------------------------------------------------------------
 
   @Op("tl021", { recent: true, secret: true })
@@ -167,6 +230,13 @@ export class AccountsController {
         claim: { server: b.server, loginMask: b.loginMask, loginHash: hashToken(b.loginHash), mode: b.mode, currency: b.currency, eaVersion: b.eaVersion, build: b.build },
       } })
       if (!count) throw conflict("PAIRING_CODE_USED", "Kode sudah dipakai. Buat kode baru di web.")
+      // Login yang diisi pemilik di web sudah menjadi persetujuan, asalkan terminal benar-benar masuk ke akun itu.
+      const t = await tx.terminal_logins.findUnique({ where: { pairing_id: p.id } })
+      if (t) {
+        const { login } = JSON.parse(decrypt(t.secret_enc!)) as { login: string }
+        if (b.server.toLowerCase() !== t.server.toLowerCase() || b.loginHash !== sha256(`${b.server}|${login}`)) throw conflict("ACCOUNT_MISMATCH", "Terminal memakai akun lain")
+        await approvePairing(tx, await tx.pairing_codes.findUniqueOrThrow({ where: { id: p.id }, include: { rel_account_id: true } }))
+      }
       return { claimToken, pairingId: p.id }
     })
   }
@@ -187,19 +257,10 @@ export class AccountsController {
       return await asSystem(async (tx) => {
         const p = await tx.pairing_codes.findFirst({ where: { id: String(r.params.id), rel_account_id: { owner_id: r.userId } }, include: { rel_account_id: true } })
         if (!p) throw notFound()
-        const c = p.claim as any
-        const a = p.rel_account_id
-        if (!c) throw conflict("PAIRING_NOT_CLAIMED", "Terminal belum memakai kode ini")
+        if (!p.claim) throw conflict("PAIRING_NOT_CLAIMED", "Terminal belum memakai kode ini")
         if (p.approved_at) return { state: "approved" }
-        if (p.rejected_at || p.expires_at <= new Date()) throw conflict("PAIRING_EXPIRED", "Permintaan ini sudah tidak berlaku")
-        if ((await activeMt5(tx, r.userId, a.id)) >= (await effectiveLimits(tx, r.userId)).mt5Accounts) throw new ApiError(403, "QUOTA_EXCEEDED", "Kuota akun MT5 aktif sudah terpakai")
-        const same = a.server_key === c.server && a.login_hash === c.loginHash
-        if (!same && (await tx.deals.count({ where: { account_id: a.id } }))) throw conflict("ACCOUNT_MISMATCH", "Terminal memakai akun lain. Histori akun ini tidak boleh berganti identitas.")
-        const digits = new Intl.NumberFormat("en", { style: "currency", currency: c.currency }).resolvedOptions().maximumFractionDigits ?? 2
-        await tx.trading_accounts.update({ where: { id: a.id }, data: { server_key: c.server, login_hash: c.loginHash, login_mask: c.loginMask, mode: c.mode, currency: c.currency, digits } })
-        const { count } = await tx.pairing_codes.updateMany({ where: { id: p.id, approved_at: null, rejected_at: null }, data: { approved_at: new Date(), expires_at: new Date(Date.now() + cfg.pairingTtl * 1000) } })
-        if (!count) throw conflict("PAIRING_EXPIRED", "Permintaan ini sudah tidak berlaku")
-        await audit(tx, { actor: r.userId, action: "connection.approved", type: "account", key: a.id, requestId: r.requestId })
+        await approvePairing(tx, p)
+        await audit(tx, { actor: r.userId, action: "connection.approved", type: "account", key: p.account_id, requestId: r.requestId })
         return { state: "approved" }
       })
     } catch (e) {
@@ -349,6 +410,7 @@ export class AccountsController {
       await tx.mt5_connections.updateMany({ where: { broker_id: b.id }, data: { revoked_at: new Date(), token_hash: null, prev_token_hash: null } })
       await tx.broker_connections.update({ where: { id: b.id }, data: { status: "offline", broker_connected: false, last_error: "REVOKED_BY_OWNER", resync_from: null, resync_to: null } })
       await tx.pairing_codes.updateMany({ where: { account_id: a.id, consumed_at: null }, data: { expires_at: new Date() } })
+      if ((await tx.terminal_logins.deleteMany({ where: { account_id: a.id } })).count) await wakeTerminal(tx)
       await emit(tx, a.id, "connection.changed", { status: "offline", lastSeen: (b.last_seen ?? new Date()).toISOString() })
       await audit(tx, { actor: r.userId, action: "connection.revoked", type: "account", key: a.id, requestId: r.requestId })
       return { message: "Koneksi diputus. Histori dan jurnal tetap tersimpan." }

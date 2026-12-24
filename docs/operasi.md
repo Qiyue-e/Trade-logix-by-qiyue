@@ -22,6 +22,16 @@ Sertifikat yang dibuat Certbot berupa tautan ke folder `archive`. Salin berkas a
 
 Compose ini untuk pilot. Produksi memerlukan dua replika API, PostgreSQL terkelola dengan failover, serta penyimpanan objek.
 
+## Login broker di server Linux
+
+Compose berjalan di Linux, sedangkan login broker memerlukan MT5 di Windows. Jalankan penghubungnya di satu mesin Windows yang bisa menjangkau basis data lewat jaringan privat:
+
+1. Klon repositori, jalankan `pnpm install` dan `pnpm db:generate`, lalu pasang MetaTrader 5.
+2. Isi `.env` dengan `DATABASE_URL`, `DATABASE_SYSTEM_URL`, `SESSION_SECRET`, dan `TOKEN_HASH_KEY` yang sama dengan server, serta `API_INTERNAL_URL=https://domain-anda`.
+3. Jalankan `pnpm terminal`. Hanya satu penghubung yang boleh aktif per basis data.
+
+Mesin itu bisa membuka kata sandi investor, jadi batasi siapa yang bisa masuk. Jangan membuka port PostgreSQL ke internet.
+
 ## Rilis dan pembatalan
 
 1. Pastikan CI hijau dan buat cadangan.

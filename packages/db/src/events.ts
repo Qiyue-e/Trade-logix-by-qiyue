@@ -16,6 +16,8 @@ export async function emit(tx: Tx, accountId: string, type: string, data: Record
 
 export const wakeWorker = (tx: Tx) => tx.$executeRaw`select pg_notify('tl_work', '')`
 
+export const wakeTerminal = (tx: Tx) => tx.$executeRaw`select pg_notify('tl_terminal', '')`
+
 export async function enqueue(tx: Tx, ownerId: string, kind: string, params: object) {
   const job = await tx.jobs.create({ data: { owner_id: ownerId, kind, params: params as any, state: "queued" } })
   await wakeWorker(tx)

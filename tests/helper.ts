@@ -24,7 +24,7 @@ export async function boot(name: string, env: Record<string, string> = {}) {
   const host = new URL(base).host
   Object.assign(process.env, {
     APP_ENV: "test", PUBLIC_APP_ORIGIN: ORIGIN, DATABASE_URL: `postgresql://tradelogix_app:app@${host}/${name}`, DATABASE_SYSTEM_URL: `postgresql://tradelogix_system:sys@${host}/${name}`,
-    SESSION_SECRET: "s".repeat(40), TOKEN_HASH_KEY: "t".repeat(40), MAIL_DIR: `${dir}/mail`, PRIVATE_STORAGE_DIR: `${dir}/files`, RATE_LIMIT_SCALE: "1000", HOST: "127.0.0.1", ...env,
+    SESSION_SECRET: "s".repeat(40), TOKEN_HASH_KEY: "t".repeat(40), MAIL_DIR: `${dir}/mail`, PRIVATE_STORAGE_DIR: `${dir}/files`, RATE_LIMIT_SCALE: "1000", HOST: "127.0.0.1", MT5_MAX_ACTIVE_ACCOUNTS: "1", ...env,
   })
   const db = await import("../packages/db/src/index.ts")
   const worker = await import("../apps/worker/src/worker.ts")
@@ -109,7 +109,7 @@ export async function boot(name: string, env: Record<string, string> = {}) {
   }
 
   return {
-    db, worker, Client, signup, terminal, settle, mail, admin,
+    origin: `http://127.0.0.1:${port}`, db, worker, Client, signup, terminal, settle, mail, admin,
     close: async () => { await app.close(); await db.closeDb(); await admin.end() },
   }
 }

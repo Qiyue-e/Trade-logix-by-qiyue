@@ -5,14 +5,14 @@
 //| eksekusi order, impor DLL, atau pembacaan sandi broker.          |
 //+------------------------------------------------------------------+
 #property copyright "TradeLogix"
-#property version   "1.00"
+#property version   "1.10"
 #property description "Konektor jurnal hanya-baca. Izinkan URL server di Tools > Options > Expert Advisors."
 #property strict
 
 input string InpServerUrl   = "https://tradelogix.example.org"; // Alamat TradeLogix (HTTPS)
 input string InpPairingCode = "";                               // Kode pemasangan sekali pakai
 
-#define EA_VERSION     "1.0.0"
+#define EA_VERSION     "1.1.0"
 #define TIMER_MS       250
 #define HEARTBEAT_MS   5000
 #define ACCOUNT_MS     1000
@@ -23,6 +23,8 @@ input string InpPairingCode = "";                               // Kode pemasang
 #define MAX_BODY       200000
 #define MAX_QUEUE      200
 #define DAY            86400
+#define BRIDGE_DIR     "TradeLogix\\bridge"
+#define BRIDGE_TIMEOUT 8000
 
 enum LinkState { LINK_IDLE, LINK_CLAIMED, LINK_READY, LINK_STOPPED };
 
@@ -48,6 +50,9 @@ string    g_position_sig = "", g_account_sig = "";
 History   g_history;
 ulong     g_seen_in[], g_seen_out[], g_extra[];
 int       g_latency = 0;
+bool      g_bridge = false; // dijalankan oleh penghubung TradeLogix: HTTP diganti berkas di sandbox
+long      g_bridge_id = 0;
+int       g_bridge_miss = 0;
 
 //--- Bantuan JSON dan waktu ------------------------------------------
 string Esc(const string v)
@@ -226,8 +231,54 @@ bool Enqueue(const string content, const string stream)
   }
 
 //--- HTTP ------------------------------------------------------------
+// Penghubung membaca req-*.txt dan membalas res-*.txt. Berkas diganti nama setelah lengkap supaya tidak terbaca separuh.
+int BridgePost(const string path, const string body, const string key, const bool auth, string &resp, int &retry_after)
+  {
+   string id = StringFormat("%I64d-%I64d", (long)TimeLocal(), ++g_bridge_id), req = BRIDGE_DIR + "\\req-" + id, res = BRIDGE_DIR + "\\res-" + id + ".txt";
+   string text = path + "\n" + key + "\n" + (auth ? g_token : "") + "\n" +
+                 "trade=" + IntegerToString(AccountInfoInteger(ACCOUNT_TRADE_ALLOWED)) + ";offset=" + IntegerToString(OffsetMin()) + "\n" + body;
+   uchar bytes[];
+   int n = StringToCharArray(text, bytes, 0, WHOLE_ARRAY, CP_UTF8);
+   ulong start = GetTickCount64();
+   retry_after = 0;
+   resp = "";
+   int f = FileOpen(req + ".tmp", FILE_WRITE | FILE_BIN);
+   if(f == INVALID_HANDLE) { g_message = "Penghubung tidak dapat dipakai."; return 0; }
+   FileWriteArray(f, bytes, 0, n - 1);
+   FileClose(f);
+   if(!FileMove(req + ".tmp", 0, req + ".txt", FILE_REWRITE)) { FileDelete(req + ".tmp"); return 0; }
+   while(!FileIsExist(res))
+     {
+      if(IsStopped() || GetTickCount64() - start > BRIDGE_TIMEOUT)
+        {
+         FileDelete(req + ".txt");
+         g_message = "Penghubung belum menjawab. Data disimpan dan dikirim ulang.";
+         // Penghubung sudah mati: salinan terminal ini tidak boleh tertinggal berjalan sendiri.
+         if(++g_bridge_miss >= 10) TerminalClose(0);
+         return 0;
+        }
+      Sleep(10);
+     }
+   f = FileOpen(res, FILE_READ | FILE_BIN);
+   if(f == INVALID_HANDLE) return 0;
+   uchar data[];
+   FileReadArray(f, data);
+   FileClose(f);
+   FileDelete(res);
+   g_latency = (int)(GetTickCount64() - start);
+   g_bridge_miss = 0;
+   string raw = CharArrayToString(data, 0, WHOLE_ARRAY, CP_UTF8);
+   int a = StringFind(raw, "\n"), b = a < 0 ? -1 : StringFind(raw, "\n", a + 1);
+   if(b < 0) return 0;
+   retry_after = (int)StringToInteger(StringSubstr(raw, a + 1, b - a - 1));
+   resp = StringSubstr(raw, b + 1);
+   int code = (int)StringToInteger(StringSubstr(raw, 0, a));
+   if(code == 0) g_message = "Server belum terjangkau. Data disimpan dan dikirim ulang.";
+   return code;
+  }
 int Post(const string path, const string body, const string key, const bool auth, string &resp, int &retry_after)
   {
+   if(g_bridge) return BridgePost(path, body, key, auth, resp, retry_after);
    char data[], result[];
    string head, headers = "Content-Type: application/json\r\n";
    if(auth) headers += "Authorization: Bearer " + g_token + "\r\n";
@@ -790,7 +841,9 @@ int OnInit()
    StringTrimLeft(g_base);
    StringTrimRight(g_base);
    while(StringLen(g_base) > 0 && StringGetCharacter(g_base, StringLen(g_base) - 1) == '/') g_base = StringSubstr(g_base, 0, StringLen(g_base) - 1);
-   bool local = StringFind(g_base, "http://localhost") == 0 || StringFind(g_base, "http://127.0.0.1") == 0;
+   g_bridge = g_base == "bridge";
+   if(g_bridge) { FolderCreate("TradeLogix"); FolderCreate(BRIDGE_DIR); }
+   bool local = g_bridge || StringFind(g_base, "http://localhost") == 0 || StringFind(g_base, "http://127.0.0.1") == 0;
    if(StringFind(g_base, "https://") != 0 && !local) { Alert("TradeLogix: alamat server wajib memakai https://"); return INIT_PARAMETERS_INCORRECT; }
    MathSrand((int)(GetTickCount64() ^ (ulong)TimeLocal()));
    g_history.active = false;

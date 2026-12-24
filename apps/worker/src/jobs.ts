@@ -1,4 +1,4 @@
-import { asSystem, cfg, emit, storage, type Prisma } from "@tradelogix/db"
+import { asSystem, cfg, emit, storage, wakeTerminal, type Prisma } from "@tradelogix/db"
 import { applyBatch, lockAccount, remapTime } from "./ingest.ts"
 import { commitImport, previewImport, type ImportParams } from "./imports.ts"
 import { runInsight } from "./insight.ts"
@@ -101,7 +101,7 @@ export async function deleteOwner(ownerId: string) {
     await tx.risk_violations.deleteMany({ where: { rel_rule_id: acc } })
     for (const t of ["synchronization_logs", "synchronization_checkpoints", "ingest_batches"] as const) await (tx[t] as any).deleteMany({ where: conn })
     await tx.mt5_connections.deleteMany({ where: { rel_broker_id: acc } })
-    for (const t of ["trades", "balance_transactions", "deals", "orders", "positions", "source_revisions", "account_snapshots", "daily_statistics", "outbox_events", "symbol_specs", "risk_settings", "insight_reports", "pairing_codes", "broker_connections"] as const) await (tx[t] as any).deleteMany({ where: acc })
+    for (const t of ["trades", "balance_transactions", "deals", "orders", "positions", "source_revisions", "account_snapshots", "daily_statistics", "outbox_events", "symbol_specs", "risk_settings", "insight_reports", "pairing_codes", "terminal_logins", "broker_connections"] as const) await (tx[t] as any).deleteMany({ where: acc })
     await tx.strategy_rules.deleteMany({ where: { rel_strategy_id: own } })
     for (const t of ["trading_accounts", "strategies", "trading_sessions", "emotions", "tags", "daily_reflections", "notifications", "file_uploads", "idempotency_records", "jobs", "user_profiles"] as const) await (tx[t] as any).deleteMany({ where: own })
     for (const t of ["auth_sessions", "auth_tokens", "mfa_factors", "auth_credentials"] as const) await (tx[t] as any).deleteMany({ where: { user_id: ownerId } })
@@ -109,4 +109,5 @@ export async function deleteOwner(ownerId: string) {
     return [...files, ...shots, ...jobs].map((x) => x.object_key!)
   })
   for (const k of keys) await storage.delete(k)
+  await asSystem(wakeTerminal)
 }

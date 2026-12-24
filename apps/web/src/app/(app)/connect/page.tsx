@@ -3,9 +3,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Download } from "lucide-react"
 import { useSearchParams } from "next/navigation"
 import { useEffect, useState, type ReactNode } from "react"
+import { BrokerLogin, useLoginOptions } from "@/components/broker-login"
 import { BrokerTime } from "@/components/broker-time"
 import { Copyable } from "@/components/copyable"
-import { Button, Card, Definition, Field, Input, LinkButton, Load, Notice, PageHead, Select, cx, useToast } from "@/components/ui"
+import { Button, Card, Definition, Field, Input, LinkButton, Load, Notice, PageHead, Segmented, Select, Skeleton, cx, useToast } from "@/components/ui"
 import { api } from "@/lib/api"
 import { num } from "@/lib/format"
 import { useDetails, useScope, type Account } from "@/lib/scope"
@@ -16,7 +17,26 @@ type Manifest = { version: string; compilerBuild: string; files: Record<string, 
 
 const Step = ({ n, title, children, muted }: { n: number; title: string; children: ReactNode; muted?: boolean }) => <li className={cx("grid grid-cols-[2rem_1fr] gap-x-3", muted && "opacity-60")}><span aria-hidden className="grid size-8 place-items-center rounded-full border border-field text-sm font-medium tabular-nums">{n}</span><div className="min-w-0 pb-8"><h2 className="mb-2 pt-1 font-semibold">{title}</h2>{children}</div></li>
 
+/** Login broker menjadi pilihan utama bila server punya penghubung MT5. Pasang EA sendiri selalu tersedia. */
 export default function Connect() {
+  const { t } = useT()
+  const sp = useSearchParams()
+  const options = useLoginOptions()
+  const [way, setWay] = useState<"login" | "ea" | null>(null)
+  if (options.isPending) return <Skeleton className="h-96 max-w-3xl" />
+  const available = !!options.data?.available
+  const shown = way ?? (available ? "login" : "ea")
+  return (
+    <div className="max-w-3xl">
+      <PageHead title={t("Hubungkan MT5", "Connect MT5")} sub={t("TradeLogix hanya membaca data dan tidak memiliki fungsi untuk mengirim order.", "TradeLogix only reads data and has no function that sends orders.")} />
+      <div className="mb-5"><Segmented label={t("Cara menghubungkan", "Connection method")} value={shown} onChange={setWay} options={[["login", t("Login broker", "Broker login")], ["ea", t("Pasang EA sendiri", "Install the EA yourself")]]} /></div>
+      {shown === "ea" ? <InstallEa /> : available ? <BrokerLogin options={options.data!} initial={sp.get("new") ? null : sp.get("account")} />
+        : <Notice tone="warn" title={t("Login broker belum tersedia di server ini", "Broker login is not available on this server")}>{t("Server TradeLogix harus berjalan di Windows dengan MetaTrader 5 terpasang. Anda tetap bisa memasang EA sendiri.", "The TradeLogix server must run on Windows with MetaTrader 5 installed. You can still install the EA yourself.")}</Notice>}
+    </div>
+  )
+}
+
+function InstallEa() {
   const { t, lang } = useT()
   const { me } = useMe()
   const s = useScope()
@@ -50,8 +70,7 @@ export default function Connect() {
   const expired = p?.state === "expired" || (!!pair && left === 0 && p?.state === "waiting")
   const d = details.data
   return (
-    <div className="max-w-3xl">
-      <PageHead title={t("Hubungkan MT5", "Connect MT5")} sub={t("Diperlukan MetaTrader 5 di komputer Windows. EA hanya membaca data dan tidak memiliki fungsi untuk mengirim order.", "You need MetaTrader 5 on a Windows computer. The EA only reads data and has no function that sends orders.")} />
+    <>
       <ol>
         <Step n={1} title={t("Pilih akun", "Choose an account")}>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -104,6 +123,6 @@ export default function Connect() {
         [t("EA terpasang tetapi tidak berjalan", "The EA is attached but not running"), t("Nyalakan tombol Algo Trading di toolbar MT5. EA memerlukannya untuk berjalan, meskipun tidak pernah mengirim order.", "Turn on Algo Trading in the MT5 toolbar. The EA needs it to run, even though it never sends orders.")],
       ] as [string, string][]).map(([q, a]) => <details key={q} className="py-1"><summary className="py-2 text-sm font-medium">{q}</summary><p className="pb-3 text-sm text-mute">{a}</p></details>)}</div></Card>
       {time && d && <BrokerTime d={d} open onClose={() => setTime(false)} />}
-    </div>
+    </>
   )
 }

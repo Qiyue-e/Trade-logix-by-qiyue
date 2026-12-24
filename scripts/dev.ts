@@ -23,6 +23,8 @@ const run = (args: string[], cwd = ROOT) => spawn(process.execPath, args, { cwd,
 const children = [
   run(["--import", "tsx", "apps/api/src/main.ts"]),
   run(["--import", "tsx", "apps/worker/src/main.ts"]),
+  // Login broker memerlukan MetaTrader 5, jadi penghubungnya hanya dijalankan di Windows.
+  ...(process.platform === "win32" ? [run(["--import", "tsx", "apps/terminal/src/main.ts"])] : []),
   run([`${ROOT}apps/web/node_modules/next/dist/bin/next`, "dev", "-p", new URL(cfg.origin).port || "3000"], `${ROOT}apps/web`),
 ]
 let closing = false

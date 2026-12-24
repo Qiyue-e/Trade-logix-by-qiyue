@@ -74,6 +74,7 @@ model trading_accounts {
   rel_owner_id users @relation("trading_accounts_owner_id", fields: [owner_id], references: [id], onDelete: Restrict)
   inv_broker_connections_account_id broker_connections? @relation("broker_connections_account_id")
   inv_pairing_codes_account_id pairing_codes[] @relation("pairing_codes_account_id")
+  terminal_login terminal_logins? @relation("terminal_logins_account_id")
   inv_orders_account_id orders[] @relation("orders_account_id")
   inv_deals_account_id deals[] @relation("deals_account_id")
   inv_positions_account_id positions[] @relation("positions_account_id")
@@ -88,6 +89,32 @@ model trading_accounts {
   inv_symbol_specs_account_id symbol_specs[] @relation("symbol_specs_account_id")
   @@unique([owner_id, server_key, login_hash])
   @@index([owner_id, status])
+}
+
+/// Login broker yang dijalankan TradeLogix di salinan MT5 sendiri. Nomor akun dan kata sandi investor hanya ada di secret_enc.
+model terminal_logins {
+  id String @db.Uuid @id @default(uuid())
+  account_id String @db.Uuid @unique
+  server String
+  secret_enc String?
+  /// queued, starting, connecting, syncing, online, failed
+  state String @default("queued")
+  error String?
+  /// Naik setiap kali pemilik mengirim login baru, supaya terminal lama diganti.
+  version Int @default(1)
+  symbol String?
+  pairing_id String? @db.Uuid @unique
+  connected_at DateTime? @db.Timestamptz(3)
+  created_at DateTime @db.Timestamptz(3) @default(now())
+  updated_at DateTime @db.Timestamptz(3) @updatedAt
+  rel_account_id trading_accounts @relation("terminal_logins_account_id", fields: [account_id], references: [id], onDelete: Restrict)
+}
+
+/// Mesin Windows yang sedang menjalankan penghubung MT5.
+model terminal_hosts {
+  id String @id
+  servers Json
+  seen_at DateTime @db.Timestamptz(3)
 }
 
 model broker_connections {

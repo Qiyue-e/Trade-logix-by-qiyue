@@ -77,7 +77,7 @@ function ReauthDialog() {
   return (
     <Dialog open={!!resolve} onClose={() => finish(false)} title={t("Konfirmasi bahwa ini Anda", "Confirm it is you")} footer={ctx.hasPassword ? <><Button onClick={() => finish(false)}>{t("Batal", "Cancel")}</Button><Button kind="primary" busy={busy} disabled={!password} onClick={submit}>{t("Konfirmasi", "Confirm")}</Button></> : undefined}>
       {ctx.hasPassword
-        ? <form onSubmit={(e) => { e.preventDefault(); void submit() }}><Field label={t("Kata sandi", "Password")} error={error} hint={t("Tindakan ini memerlukan sandi terbaru.", "This action needs a recent password check.")}>{(p) => <Input {...p} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />}</Field></form>
+        ? <form onSubmit={(e) => { e.preventDefault(); void submit() }}><Field label={t("Kata sandi TradeLogix", "TradeLogix password")} error={error} hint={t("Sandi untuk masuk ke aplikasi ini, bukan sandi broker.", "The password for this app, not your broker password.")}>{(p) => <Input {...p} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />}</Field></form>
         : <p className="text-sm">{t("Akun ini masuk lewat Google. Keluar, lalu masuk lagi untuk melanjutkan tindakan ini.", "This account signs in with Google. Sign out and back in to continue.")}</p>}
     </Dialog>
   )
