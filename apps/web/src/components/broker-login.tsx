@@ -7,6 +7,7 @@ import { Button, Card, Field, Input, LinkButton, Notice, Segmented, Select, cx, 
 import { api } from "@/lib/api"
 import { num } from "@/lib/format"
 import { useDetails, useScope } from "@/lib/scope"
+import { exnessServers, kindOf, type ServerKind } from "@/lib/servers"
 import { useT } from "@/lib/session"
 
 export type LoginOptions = { available: boolean; servers: string[] }
@@ -17,7 +18,7 @@ export const useLoginState = (id: string) => useQuery({ queryKey: ["account", id
 const REASONS: Record<string, [string, string]> = {
   LOGIN_REJECTED: ["Broker menolak login ini. Periksa nomor akun, kata sandi investor, dan server.", "The broker rejected this login. Check the account number, investor password, and server."],
   MASTER_PASSWORD: ["Itu kata sandi trading utama, jadi kami menolaknya dan tidak menyimpannya. Isi kata sandi investor.", "That is the main trading password, so we refused it and did not store it. Enter the investor password."],
-  SERVER_UNKNOWN: ["Server tidak ditemukan. Salin nama server persis seperti di MT5 dan pastikan komputer ini tersambung ke internet.", "Server not found. Copy the server name exactly as shown in MT5, and check that this computer is online."],
+  SERVER_UNKNOWN: ["MT5 di komputer server belum mengenal server ini atau sedang tidak tersambung ke internet. Buka MT5, pilih File → Open an Account, cari nama broker, lalu tutup dan coba lagi.", "MT5 on the server computer does not know this server yet, or it is offline. Open MT5, choose File → Open an Account, search for the broker name, then close it and try again."],
   NO_CHART: ["Akun masuk, tetapi MT5 tidak bisa membuka chart untuk membaca data. Pakai cara pasang EA sendiri.", "The account signed in, but MT5 could not open a chart to read data. Install the EA yourself instead."],
   ACCOUNT_MISMATCH: ["Nomor atau server ini berbeda dari akun yang tersimpan. Buat akun baru untuk nomor tersebut.", "This number or server differs from the saved account. Create a new account for it."],
   ACCOUNT_ALREADY_CONNECTED: ["Akun broker ini sudah ada di daftar akun Anda.", "This broker account is already in your list."],
@@ -30,8 +31,9 @@ export function BrokerLogin({ options, initial }: { options: LoginOptions; initi
   const client = useQueryClient()
   const toast = useToast()
   const [account, setAccount] = useState(initial)
-  const [kind, setKind] = useState<"real" | "demo">("real")
+  const [kind, setKind] = useState<ServerKind>("real")
   const [server, setServer] = useState("")
+  const [custom, setCustom] = useState(false)
   const [login, setLogin] = useState("")
   const [password, setPassword] = useState("")
   const [alias, setAlias] = useState("")
@@ -50,8 +52,12 @@ export function BrokerLogin({ options, initial }: { options: LoginOptions; initi
   useEffect(() => { if (connected) { for (const k of ["accounts", "account"]) void client.invalidateQueries({ queryKey: [k] }); toast(t("Akun tersambung", "Account connected")) } }, [connected]) // eslint-disable-line react-hooks/exhaustive-deps
   // Login yang gagal diperbaiki di tempat, jadi server terakhir tidak perlu diketik ulang.
   const last = state.data?.server
-  useEffect(() => { if (last) { setServer((x) => x || last); setKind(/trial|demo/i.test(last) ? "demo" : "real") } }, [last])
-  const servers = options.servers.filter((x) => (kind === "demo" ? /trial|demo/i : /^(?!.*(trial|demo))/i).test(x))
+  useEffect(() => { if (last) { setServer((x) => x || last); setKind(kindOf(last)) } }, [last])
+  const groups = exnessServers(kind)
+  const used = options.servers.filter((x) => kindOf(x) === kind)
+  const listed = [...used, ...groups.flatMap((g) => g.servers)]
+  const typing = custom || (!!server && !listed.includes(server))
+  const pick = (k: ServerKind) => { setKind(k); if (!typing) setServer("") }
 
   if (running && !editing) {
     const at = { queued: 0, starting: 0, connecting: 1, syncing: 2, online: d?.state === "online" ? 4 : 2 }[now as "queued"]
@@ -73,11 +79,19 @@ export function BrokerLogin({ options, initial }: { options: LoginOptions; initi
       <form className="space-y-5" autoComplete="off" onSubmit={(e) => { e.preventDefault(); send.mutate() }}>
         {reason && <Notice tone="down" title={t("Belum tersambung", "Not connected")}>{t(...reason)}</Notice>}
         {mt5.length > 0 && <Field label={t("Akun TradeLogix", "TradeLogix account")}>{(p) => <Select {...p} value={account ?? ""} onChange={(e) => { setAccount(e.target.value || null); setEditing(!!e.target.value) }}><option value="">{t("Buat akun baru", "Create a new account")}</option>{mt5.map((x) => <option key={x.id} value={x.id}>{x.alias}</option>)}</Select>}</Field>}
-        <div><p className="mb-1.5 text-sm font-medium">{t("Tipe akun trading", "Trading account type")}</p><Segmented label={t("Tipe akun trading", "Trading account type")} value={kind} onChange={setKind} options={[["real", "Real"], ["demo", "Demo"]]} /></div>
+        <div><p className="mb-1.5 text-sm font-medium">{t("Tipe akun trading", "Trading account type")}</p><Segmented label={t("Tipe akun trading", "Trading account type")} value={kind} onChange={pick} options={[["real", "Real"], ["demo", "Demo"]]} /></div>
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label="Login" hint={t("Nomor akun MT5", "MT5 account number")}>{(p) => <Input {...p} inputMode="numeric" pattern="\d{3,20}" autoComplete="off" required value={login} onChange={(e) => setLogin(e.target.value.replace(/\D/g, ""))} />}</Field>
           <Field label={t("Kata sandi investor", "Investor password")} hint={t("Bukan kata sandi trading", "Not your trading password")}>{(p) => <Input {...p} type="password" autoComplete="new-password" maxLength={64} required value={password} onChange={(e) => setPassword(e.target.value)} />}</Field>
-          <Field label="Server" hint={t("Sama persis dengan yang tampil di MT5, termasuk angkanya", "Exactly as shown in MT5, including the number")}>{(p) => <><Input {...p} list="tl-servers" maxLength={64} required value={server} onChange={(e) => setServer(e.target.value)} /><datalist id="tl-servers">{servers.map((x) => <option key={x} value={x} />)}</datalist>{servers.length > 0 && <div role="group" aria-label={t("Server di MT5 komputer ini", "Servers in this computer's MT5")} className="mt-2 flex flex-wrap gap-1.5">{servers.map((x) => <button key={x} type="button" aria-pressed={server === x} onClick={() => setServer(x)} className={cx("min-h-8 rounded-md border px-2 text-[13px]", server === x ? "border-link text-link" : "border-line text-mute hover:border-field")}>{x}</button>)}</div>}</>}</Field>
+          <Field label="Server" hint={typing ? t("Tulis sama persis dengan yang tampil di MT5", "Type it exactly as shown in MT5") : t("Lihat nama server di MT5, pada akun yang sama", "Check the server name in MT5 for the same account")}>{(p) => <>
+            <Select {...p} required value={typing ? "other" : server} onChange={(e) => { const other = e.target.value === "other"; setCustom(other); setServer(other ? "" : e.target.value) }}>
+              <option value="" disabled>{t("Pilih server", "Choose a server")}</option>
+              {used.length > 0 && <optgroup label={t("Pernah dibuka di komputer ini", "Opened on this computer before")}>{used.map((x) => <option key={x} value={x}>{x}</option>)}</optgroup>}
+              {groups.map((g) => ({ ...g, servers: g.servers.filter((x) => !used.includes(x)) })).filter((g) => g.servers.length).map((g) => <optgroup key={g.name} label={g.name}>{g.servers.map((x) => <option key={x} value={x}>{x}</option>)}</optgroup>)}
+              <optgroup label={t("Tidak ada di daftar", "Not in the list")}><option value="other">{t("Tulis nama server sendiri", "Type the server name")}</option></optgroup>
+            </Select>
+            {typing && <Input className="mt-2" aria-label={t("Nama server", "Server name")} autoComplete="off" maxLength={64} required value={server} onChange={(e) => { setCustom(true); setServer(e.target.value) }} />}
+          </>}</Field>
           <Field label={t("Ambil histori", "Import history")}>{(p) => <Select {...p} value={days} onChange={(e) => setDays(e.target.value)}><option value="90">{t("90 hari terakhir", "Last 90 days")}</option><option value="365">{t("1 tahun terakhir", "Last year")}</option><option value="1825">{t("5 tahun terakhir", "Last 5 years")}</option></Select>}</Field>
           {!account && <Field label={t("Nama akun", "Account name")} hint={t("Boleh kosong", "Optional")}>{(p) => <Input {...p} maxLength={80} value={alias} onChange={(e) => setAlias(e.target.value)} />}</Field>}
         </div>
