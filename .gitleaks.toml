@@ -1,0 +1,7 @@
+[extend]
+useDefault = true
+
+# Hanya dua nilai contoh yang dikecualikan. Jangan menambah pola umum di sini.
+[[allowlists]]
+description = "Sandi fiktif pada contoh OpenAPI dan nama model pada contoh .env"
+regexes = ['''^Contoh-fiktif-2026$''', '''^AI_MODEL=claude-opus-5-6$''']
