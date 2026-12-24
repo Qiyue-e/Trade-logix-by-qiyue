@@ -9,6 +9,7 @@
   "scripts": {
     "setup:local": "tsx scripts/setup.ts",
     "dev": "tsx scripts/dev.ts",
+    "dev:hp": "tsx scripts/dev.ts --hp",
     "terminal": "tsx apps/terminal/src/main.ts",
     "db:generate": "pnpm --filter @tradelogix/db generate",
     "db:migrate": "tsx packages/db/src/setup.ts",

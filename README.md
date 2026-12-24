@@ -30,6 +30,18 @@ pnpm seed:demo
 
 Email dan sandi akun ilustrasi tertulis di `scripts/seed-demo.ts`. Akun itu hanya untuk pengembangan.
 
+### Membuka dari HP
+
+Sambungkan HP ke Wi-Fi yang sama dengan komputer, lalu jalankan:
+
+```powershell
+pnpm dev:hp
+```
+
+Alamatnya tampil di terminal, dan kode QR-nya ada di **Pengaturan → Buka di HP**. Komputer harus tetap menyala. Koneksinya memakai HTTP tanpa enkripsi, jadi pakai hanya di Wi-Fi rumah. Untuk membukanya dari mana saja, pasang TradeLogix di server dengan HTTPS. Langkahnya ada di [docs/operasi.md](docs/operasi.md).
+
+Tanpa mode ini, TradeLogix hanya bisa dibuka dari komputer itu sendiri.
+
 Halaman Admin memerlukan peran khusus dan verifikasi dua langkah:
 
 ```powershell

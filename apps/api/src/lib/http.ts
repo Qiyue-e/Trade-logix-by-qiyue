@@ -104,7 +104,7 @@ export class ContractGuard implements CanActivate {
 
 function checkOrigin(req: Req) {
   const origin = req.headers.origin
-  if (origin && origin !== cfg.origin) throw new ApiError(403, "ORIGIN_REJECTED", "Asal permintaan tidak diizinkan")
+  if (origin && !cfg.origins.includes(origin)) throw new ApiError(403, "ORIGIN_REJECTED", "Asal permintaan tidak diizinkan")
 }
 
 /** Simpan hasil POST 24 jam. Kunci sama dengan isi sama memutar ulang respons, isi berbeda ditolak. */

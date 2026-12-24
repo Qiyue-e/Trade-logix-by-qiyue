@@ -1,7 +1,7 @@
 "use client"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
-import { api } from "@/lib/api"
+import { api, uuid } from "@/lib/api"
 import { isDecimal, parseNum, toLocalInput, toUtc } from "@/lib/format"
 import { useMe, useT } from "@/lib/session"
 import type { Trade } from "./metrics"
@@ -14,7 +14,7 @@ export function ManualTrade({ accountId, trade, open, onClose }: { accountId: st
   const toast = useToast()
   const show = (v?: string) => (v && lang === "id" ? v.replace(".", ",") : (v ?? ""))
   const [f, setF] = useState(() => ({ symbol: trade?.symbol ?? "", side: trade?.side ?? "buy", lot: show(trade?.lot), entryPrice: show(trade?.entryPrice), exitPrice: show(trade?.exitPrice), openedAt: trade ? toLocalInput(trade.openedAt, me.timezone) : "", closedAt: trade?.closedAt ? toLocalInput(trade.closedAt, me.timezone) : "", gross: show(trade?.gross) || "0", commission: show(trade?.commission) || "0", swap: show(trade?.swap) || "0", fee: show(trade?.fee) || "0" }))
-  const [key] = useState(() => crypto.randomUUID())
+  const [key] = useState(() => uuid())
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
   const n = (k: keyof typeof f) => parseNum(f[k], lang)
   const bad = (k: keyof typeof f, positive = false) => (f[k] && (!isDecimal(n(k)) || (positive && Number(n(k)) <= 0)) ? (positive ? t("Isi angka lebih dari 0", "Enter a number above 0") : t("Angka tidak valid", "Not a valid number")) : null)

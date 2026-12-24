@@ -23,7 +23,7 @@ export async function startLive(server: Server): Promise<() => Promise<void>> {
     if (new URL(req.url ?? "/", "http://x").pathname !== "/v1/live") { socket.destroy(); return }
     const reject = (code: number) => { socket.write(`HTTP/1.1 ${code} Rejected\r\nConnection: close\r\n\r\n`); socket.destroy() }
     socket.on("error", () => socket.destroy())
-    if (req.headers.origin !== cfg.origin) return reject(403)
+    if (!cfg.origins.includes(req.headers.origin ?? "")) return reject(403)
     const s = await authenticateSession(req.headers.cookie).catch(() => null)
     if (!s || s.session.restricted) return reject(401)
     // Rahasia pengganti tidak dapat dikirim lewat upgrade; permintaan REST berikutnya akan memutarnya lagi.

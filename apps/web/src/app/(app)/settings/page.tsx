@@ -1,6 +1,6 @@
 "use client"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { renderSVG } from "uqr"
 import { Copyable } from "@/components/copyable"
 import { Badge, Button, Card, Check, Confirm, Dialog, Field, Input, LinkButton, Load, Notice, PageHead, Segmented, useToast } from "@/components/ui"
@@ -11,7 +11,7 @@ import { useMe, usePrefs, useT } from "@/lib/session"
 
 export default function Settings() {
   const { t } = useT()
-  return <><PageHead title={t("Pengaturan", "Settings")} /><div className="grid items-start gap-4 lg:grid-cols-2"><Theme /><Mfa /><Sessions /><Channels /><DataCard /></div></>
+  return <><PageHead title={t("Pengaturan", "Settings")} /><div className="grid items-start gap-4 lg:grid-cols-2"><Theme /><Phone /><Mfa /><Sessions /><Channels /><DataCard /></div></>
 }
 const Err = ({ e }: { e: Error | null }) => (e ? <p role="alert" className="mt-2 text-sm text-down">{e.message}</p> : null)
 
@@ -22,6 +22,17 @@ function Theme() {
   const client = useQueryClient()
   const save = useMutation({ mutationFn: (theme: "dark" | "light") => { setTheme(theme); return api("PATCH", "/me", { displayName: me.displayName, timezone: me.timezone, language: me.language, currency: me.currency, theme }) }, onSuccess: () => void client.invalidateQueries({ queryKey: ["me"] }), onError: () => setTheme(me.theme) })
   return <Card title={t("Tema", "Theme")}><Segmented label={t("Tema", "Theme")} value={save.isPending ? save.variables : me.theme} onChange={(v) => save.mutate(v)} options={[["dark", t("Gelap", "Dark")], ["light", t("Terang", "Light")]]} /><Err e={save.error} /></Card>
+}
+
+/** Hanya tampil saat server dijalankan dalam mode HP dan halaman dibuka dari komputer itu sendiri. */
+function Phone() {
+  const { t } = useT()
+  const url = useMeta().data?.phoneUrl
+  const [here, setHere] = useState(false)
+  useEffect(() => setHere(["localhost", "127.0.0.1"].includes(location.hostname)), [])
+  const qr = useMemo(() => (url ? `data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(url))}` : ""), [url])
+  if (!url || !here) return null
+  return <Card title={t("Buka di HP", "Open on your phone")}><div className="flex flex-wrap items-start gap-5"><img src={qr} alt={t(`Kode QR menuju ${url}`, `QR code for ${url}`)} className="size-36 rounded-lg bg-white p-2" /><div className="min-w-52 flex-1 basis-52 space-y-3"><p>{t("Sambungkan HP ke Wi-Fi yang sama, lalu pindai kode ini dengan kamera.", "Connect your phone to the same Wi-Fi, then scan this code with the camera.")}</p><Copyable text={url} label={t("alamat", "address")} /><p className="text-sm text-mute">{t("Koneksi ini tidak terenkripsi. Pakai hanya di Wi-Fi rumah.", "This connection is not encrypted. Use it only on your home Wi-Fi.")}</p></div></div></Card>
 }
 
 function Mfa() {

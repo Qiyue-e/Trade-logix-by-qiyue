@@ -1,10 +1,17 @@
 import { spawn } from "node:child_process"
 import { mkdirSync, readFileSync, watch } from "node:fs"
 import { ROOT, ensureEnv } from "./env.ts"
+import { lanAddresses } from "./lan.ts"
 
 if (ensureEnv()) console.log(".env dibuat dengan rahasia acak.")
 const { cfg } = await import("../packages/db/src/index.ts")
 const { localDatabase } = await import("./local-db.ts")
+const port = new URL(cfg.origin).port || "3000"
+// Mode HP membuka web ke Wi-Fi yang sama. Tanpa mode ini, hanya komputer ini yang bisa membukanya.
+const phone = process.argv.includes("--hp")
+const lan = phone ? lanAddresses().map((ip) => `http://${ip}:${port}`) : []
+process.env.LAN_ORIGINS = lan.join(",")
+if (phone) console.log(lan.length ? `\n[hp] Buka di HP: ${lan[0]}\n[hp] HP harus memakai Wi-Fi yang sama dengan komputer ini. Koneksinya tidak terenkripsi, jadi jangan dipakai di Wi-Fi umum.\n` : "\n[hp] Komputer ini tidak terhubung ke jaringan rumah, jadi mode HP tidak aktif.\n")
 console.log("Menyiapkan basis data…")
 const stopDb = await localDatabase()
 
@@ -19,13 +26,13 @@ if (!cfg.emailKey) {
   })
 }
 
-const run = (args: string[], cwd = ROOT) => spawn(process.execPath, args, { cwd, stdio: "inherit", env: process.env })
+const run = (args: string[], cwd = ROOT, env = {}) => spawn(process.execPath, args, { cwd, stdio: "inherit", env: { ...process.env, ...env } })
 const children = [
-  run(["--import", "tsx", "apps/api/src/main.ts"]),
+  run(["--import", "tsx", "apps/api/src/main.ts"], ROOT, { HOST: "127.0.0.1" }),
   run(["--import", "tsx", "apps/worker/src/main.ts"]),
   // Login broker memerlukan MetaTrader 5, jadi penghubungnya hanya dijalankan di Windows.
   ...(process.platform === "win32" ? [run(["--import", "tsx", "apps/terminal/src/main.ts"])] : []),
-  run([`${ROOT}apps/web/node_modules/next/dist/bin/next`, "dev", "-p", new URL(cfg.origin).port || "3000"], `${ROOT}apps/web`),
+  run([`${ROOT}apps/web/node_modules/next/dist/bin/next`, "dev", "-p", port, "-H", lan.length ? "0.0.0.0" : "127.0.0.1"], `${ROOT}apps/web`),
 ]
 let closing = false
 const close = async (code = 0) => {

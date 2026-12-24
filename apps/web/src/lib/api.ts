@@ -3,10 +3,19 @@ export class ApiError extends Error {
 }
 const cookie = (name: string) => new RegExp(`(?:^|;\\s*)${name}=([^;]*)`).exec(document.cookie)?.[1] ?? ""
 
+/** crypto.randomUUID hanya ada pada HTTPS dan localhost, sedangkan mode HP memakai alamat Wi-Fi biasa. */
+export const uuid = (): string => {
+  if (crypto.randomUUID) return crypto.randomUUID()
+  const b = crypto.getRandomValues(new Uint8Array(16))
+  b[6] = (b[6] & 15) | 64
+  b[8] = (b[8] & 63) | 128
+  return [...b].map((x, i) => ([4, 6, 8, 10].includes(i) ? "-" : "") + x.toString(16).padStart(2, "0")).join("")
+}
+
 /** Dipasang oleh dialog autentikasi ulang. Mengembalikan true bila sandi sudah dibuktikan. */
 export const reauth: { ask: (() => Promise<boolean>) | null } = { ask: null }
 
-export async function api<T = any>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown, key: string = crypto.randomUUID()): Promise<T> {
+export async function api<T = any>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown, key: string = uuid()): Promise<T> {
   const raw = body instanceof Blob
   let res: Response
   try {
@@ -17,7 +26,7 @@ export async function api<T = any>(method: "GET" | "POST" | "PUT" | "PATCH" | "D
   } catch { throw new ApiError(0, "NETWORK", "Tidak ada koneksi ke server. / No connection to the server.") }
   const data = res.headers.get("content-type")?.includes("json") ? await res.json() : null
   if (res.ok) return data as T
-  if (data?.code === "REAUTH_REQUIRED" && reauth.ask && (await reauth.ask())) return api(method, path, body, crypto.randomUUID())
+  if (data?.code === "REAUTH_REQUIRED" && reauth.ask && (await reauth.ask())) return api(method, path, body, uuid())
   throw new ApiError(res.status, data?.code ?? "UNKNOWN", data?.message ?? `HTTP ${res.status}`, data?.requestId, Number(res.headers.get("retry-after")) || undefined)
 }
 export const qs = (o: Record<string, string | number | undefined | null>) => {

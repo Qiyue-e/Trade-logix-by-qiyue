@@ -46,7 +46,7 @@ const verifyMail = (to: string, token: string) => sendMail({ to, subject: "Verif
 export class IdentityController {
   @Ext("get", "meta", { security: "public" })
   meta() {
-    return { policyVersion: POLICY_VERSION, google: !!cfg.googleId, billing: cfg.billingEnabled, ai: cfg.aiEnabled, telegram: !!cfg.telegramToken, environment: cfg.env, catalog: PLANS }
+    return { policyVersion: POLICY_VERSION, google: !!cfg.googleId, billing: cfg.billingEnabled, ai: cfg.aiEnabled, telegram: !!cfg.telegramToken, environment: cfg.env, phoneUrl: cfg.lanOrigins[0] ?? null, catalog: PLANS }
   }
 
   @Op("tl001")

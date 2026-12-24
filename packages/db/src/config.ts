@@ -13,6 +13,9 @@ const b = (k: string) => process.env[k] === "true"
 export const cfg = {
   get env() { return s("APP_ENV", "development") },
   get origin() { return s("PUBLIC_APP_ORIGIN", "http://localhost:3000") },
+  /** Alamat Wi-Fi dari mode HP. Diabaikan di produksi, yang hanya mengenal satu origin HTTPS. */
+  get lanOrigins() { return this.env === "production" ? [] : s("LAN_ORIGINS").split(",").filter(Boolean) },
+  get origins() { return [this.origin, ...this.lanOrigins] },
   get databaseUrl() { return s("DATABASE_URL") },
   get systemUrl() { return s("DATABASE_SYSTEM_URL") },
   get migrationUrl() { return s("DATABASE_MIGRATION_URL") },

@@ -29,7 +29,7 @@
 
 ## Belum diuji dengan layanan sungguhan
 
-- EA dan login broker sudah diuji dengan MT5 yang terpasang sampai EA dimuat, dan dengan broker tiruan sampai data masuk. Keduanya belum diuji dengan akun broker sungguhan.
+- Login broker sudah tersambung ke satu akun demo Exness: saldo, deposit, dan pemulihan setelah server menyala ulang terbaca benar. Transaksi buka dan tutup posisi dari broker sungguhan belum diuji, begitu juga pemasangan EA secara manual.
 - Google OAuth, Telegram, penyedia email, penyedia AI, dan pembayaran belum diuji dengan kredensial asli.
 - Target latensi, beban, RPO, dan RTO pada bab 26 PRD belum diukur.
 - Kebijakan privasi, ketentuan, dan harga memerlukan pemeriksaan hukum serta bisnis sebelum rilis umum.

@@ -40,6 +40,8 @@ export function BrokerLogin({ options, initial }: { options: LoginOptions; initi
   const [days, setDays] = useState("90")
   const [editing, setEditing] = useState(false)
   const [time, setTime] = useState(false)
+  const [exposed, setExposed] = useState(false)
+  useEffect(() => setExposed(location.protocol === "http:" && !["localhost", "127.0.0.1"].includes(location.hostname)), [])
   const state = useLoginState(account ?? "")
   const d = useDetails(account ?? "").data
   const now = state.data?.state ?? "none"
@@ -77,6 +79,7 @@ export function BrokerLogin({ options, initial }: { options: LoginOptions; initi
   return (
     <Card title={t("Masuk ke akun broker", "Sign in to your broker account")}>
       <form className="space-y-5" autoComplete="off" onSubmit={(e) => { e.preventDefault(); send.mutate() }}>
+        {exposed && <Notice tone="warn" title={t("Sebaiknya isi login ini dari komputer", "Better to enter this login on the computer")}>{t("HP tersambung lewat alamat Wi-Fi yang tidak terenkripsi. Setelah akun tersambung, semuanya bisa dibuka dari HP.", "Your phone uses an unencrypted Wi-Fi address. Once the account is connected, you can view everything on the phone.")}</Notice>}
         {reason && <Notice tone="down" title={t("Belum tersambung", "Not connected")}>{t(...reason)}</Notice>}
         {mt5.length > 0 && <Field label={t("Akun TradeLogix", "TradeLogix account")}>{(p) => <Select {...p} value={account ?? ""} onChange={(e) => { setAccount(e.target.value || null); setEditing(!!e.target.value) }}><option value="">{t("Buat akun baru", "Create a new account")}</option>{mt5.map((x) => <option key={x.id} value={x.id}>{x.alias}</option>)}</Select>}</Field>}
         <div><p className="mb-1.5 text-sm font-medium">{t("Tipe akun trading", "Trading account type")}</p><Segmented label={t("Tipe akun trading", "Trading account type")} value={kind} onChange={pick} options={[["real", "Real"], ["demo", "Demo"]]} /></div>
